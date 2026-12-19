@@ -52,7 +52,10 @@ jobs:
           npm ci --no-audit --no-fund
           zip -rq public/RustonOS.zip \
             README.md index.html package.json package-lock.json tsconfig.json vite.config.ts \
-            src public/sunset.jpg public/apps kernel distro .github \
+            src public/sunset.jpg public/apps \
+            kernel/README.md kernel/build.sh kernel/version kernel/configs kernel/init \
+            distro/README.md distro/build.sh distro/rootfs-overlay distro/screenshot-alpha.png \
+            .github \
             -x 'public/RustonOS.zip'
           npm run build
 
