@@ -1,0 +1,859 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  FolderOpen,
+  CodeXml,
+  Search,
+  Zap,
+  FilePenLine,
+  Globe,
+  ArrowUp,
+  Mic,
+  ArrowLeft,
+  ArrowRight,
+  RotateCw,
+  ExternalLink,
+  Trash2,
+  FileText,
+  Plus,
+  X,
+  Download,
+  Star as Bookmark,
+  Check,
+  ArrowUpRight,
+} from "lucide-react";
+import { saved, useOS, type Doc } from "./App";
+import { names, ids, Star, Icon, type Id } from "./icons";
+const actions = [
+  ["Организовать файлы", FolderOpen, "#ffb562", "files"],
+  ["Написать код", CodeXml, "#aa9afe", "code"],
+  ["Найти документ", Search, "#78beff", "search"],
+  ["Проверить систему", Zap, "#ffce66", "monitor"],
+  ["Создать заметку", FilePenLine, "#6edab3", "notes"],
+  ["Открыть сайт", Globe, "#78ceff", "browser"],
+] as const;
+function AI() {
+  const { open, opt, change, notify, docs, run } = useOS(),
+    [text, set] = useState(""),
+    [log, write] = useState<string[]>([]),
+    [busy, wait] = useState(false),
+    [listening, listen] = useState(false);
+  const model = localStorage.model,
+    history = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    history.current?.scrollTo(0, history.current.scrollHeight);
+  }, [log, busy]);
+  async function send(s: string) {
+    s = s.trim();
+    if (!s || busy) return;
+    set("");
+    const q = s.toLowerCase();
+    let answer = "";
+    const app =
+      ids.find((id) => q.includes(id) || q.includes(names[id].toLowerCase())) ||
+      (Object.entries({
+        термин: "terminal",
+        брауз: "browser",
+        кальк: "calculator",
+        настро: "settings",
+        музык: "music",
+        файл: "files",
+        документ: "files",
+        замет: "notes",
+        кален: "calendar",
+        час: "clock",
+        код: "code",
+        монитор: "monitor",
+        магазин: "store",
+        галере: "gallery",
+      }).find(([k]) => q.includes(k))?.[1] as Id | undefined);
+    if (/^(найди|поиск|найти)/.test(q)) {
+      open("search", s.replace(/^\S+\s*(документ|файл)?\s*/i, ""));
+      return;
+    }
+    if (/тем[уа]/.test(q) && /(светл|тёмн|темн|смени)/.test(q)) {
+      change({
+        light: q.includes("светл") || (q.includes("смени") && !opt.light),
+      });
+      answer = "Тема изменена.";
+    } else if (/систем|нагруз/.test(q))
+      answer = `Открыто приложений: ${run.length}. Документов: ${docs.filter((d) => !d.trash).length}. Логических ядер доступно браузеру: ${navigator.hardwareConcurrency}. Для подробностей откройте Rustic Monitor.`;
+    else if (
+      /^(откр|запус|созда|покаж)/.test(q) &&
+      q.match(/https?:\/\/|\.[a-z]{2,}/)
+    ) {
+      open("browser", s.split(" ").pop());
+      return;
+    } else if (
+      app &&
+      app !== "ai" &&
+      app !== "zip" &&
+      (/^(откр|запус|созда|покаж|организ)/.test(q) || q.split(" ").length === 1)
+    ) {
+      open(app, app === "notes" && q.startsWith("созда") ? "new" : undefined);
+      return;
+    } else if (/время|дата/.test(q)) answer = new Date().toLocaleString("ru");
+    else if (model) {
+      wait(true);
+      write([...log, s]);
+      try {
+        const res = await fetch("http://localhost:11434/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            model,
+            stream: false,
+            messages: [...log, s].map((content, i) => ({
+              role: i % 2 ? "assistant" : "user",
+              content,
+            })),
+          }),
+          signal: AbortSignal.timeout(90000),
+        });
+        answer = (await res.json()).message.content;
+      } catch {
+        answer =
+          "Нет ответа от Ollama. Проверьте имя модели, запуск локального сервера и разрешение доступа из браузера.";
+      }
+      wait(false);
+    } else
+      answer =
+        "Я могу открыть приложение, найти файл, сменить тему или проверить систему. Например: «Открой терминал» или «Найди main». Для свободного диалога укажите модель Ollama в настройках.";
+    write([...log, s, answer]);
+  }
+  function voice() {
+    const Rec =
+      (window as any).SpeechRecognition ||
+      (window as any).webkitSpeechRecognition;
+    if (!Rec) return notify("Браузер не поддерживает распознавание речи");
+    const r = new Rec();
+    r.lang = "ru-RU";
+    r.onresult = (e: any) => set(e.results[0][0].transcript);
+    r.onerror = () =>
+      notify("Не удалось распознать речь. Проверьте доступ к микрофону.");
+    r.onend = () => listen(false);
+    listen(true);
+    r.start();
+  }
+  return (
+    <div className="aiBody">
+      {!log.length ? (
+        <div className="welcome">
+          <div className="spark">
+            <Star />
+          </div>
+          <h1>Чем могу помочь?</h1>
+          <div className="actions">
+            {actions.map(([s, I, color, id]) => (
+              <button
+                key={id}
+                onClick={() =>
+                  open(
+                    id,
+                    id === "notes"
+                      ? "new"
+                      : id === "files"
+                        ? "Документы"
+                        : undefined,
+                  )
+                }
+              >
+                <I size={19} color={color} />
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <div ref={history} className="chat">
+          <button disabled={busy} onClick={() => write([])}>
+            + Новый диалог
+          </button>
+          {log.map((t, i) => (
+            <p key={i}>{t}</p>
+          ))}
+          {busy && "Думаю…"}
+        </div>
+      )}
+      <form
+        className="ask"
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(text);
+        }}
+      >
+        <input
+          value={text}
+          onChange={(e) => set(e.target.value)}
+          placeholder="Спроси что-нибудь..."
+        />
+        <button
+          type="button"
+          disabled={listening}
+          title="Голосовой ввод"
+          onClick={voice}
+        >
+          <Mic size={20} color={listening ? "orange" : "currentColor"} />
+        </button>
+        <button className="send" disabled={busy} aria-label="Отправить">
+          <ArrowUp size={21} />
+        </button>
+      </form>
+      <footer>
+        <button onClick={() => open("settings")}>
+          <i />
+          {model ? "Ollama · " + model : "Локальный режим"}
+        </button>
+        <span />
+        <kbd>Super</kbd> + <kbd>Space</kbd>
+      </footer>
+    </div>
+  );
+}
+function Files({ arg }: { arg?: string }) {
+  const { docs, open, update } = useOS(),
+    [dir, go] = useState(arg || "Домашняя"),
+    [q, set] = useState("");
+  const trash = dir === "Корзина",
+    list = docs.filter(
+      (d) =>
+        !!d.trash === trash && d.name.toLowerCase().includes(q.toLowerCase()),
+    );
+  return (
+    <div className="box two">
+      <div className="side">
+        {["Домашняя", "Документы", "Изображения", "Корзина"].map((n) => (
+          <button
+            key={n}
+            className={dir === n ? "selected" : ""}
+            onClick={() => (n === "Изображения" ? open("gallery") : go(n))}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+      <div className="pane">
+        <div className="row">
+          <input
+            placeholder="Поиск файлов"
+            value={q}
+            onChange={(e) => set(e.target.value)}
+          />
+          {!trash && (
+            <button onClick={() => open("notes", "new")}>
+              <Plus />
+              Создать
+            </button>
+          )}
+        </div>
+        {dir === "Домашняя" && !q && (
+          <>
+            <button onClick={() => go("Документы")}>
+              <FolderOpen color="skyblue" />
+              Документы
+            </button>
+            <button onClick={() => open("gallery")}>
+              <FolderOpen color="skyblue" />
+              Изображения
+            </button>
+          </>
+        )}
+        {list.map((d) => (
+          <div className="row" key={d.name}>
+            <button
+              className="grow"
+              onClick={() =>
+                !trash &&
+                open(d.name.endsWith(".rs") ? "code" : "notes", d.name)
+              }
+            >
+              <FileText />
+              {d.name}
+            </button>
+            {trash && (
+              <button
+                onClick={() =>
+                  update(
+                    docs.map((x) => (x === d ? { ...x, trash: false } : x)),
+                  )
+                }
+              >
+                Вернуть
+              </button>
+            )}
+            <button
+              title="Удалить"
+              onClick={() => {
+                if (
+                  confirm(
+                    trash ? "Удалить файл навсегда?" : "Переместить в корзину?",
+                  )
+                )
+                  update(
+                    trash
+                      ? docs.filter((x) => x !== d)
+                      : docs.map((x) => (x === d ? { ...x, trash: true } : x)),
+                  );
+              }}
+            >
+              <Trash2 size={17} />
+            </button>
+          </div>
+        ))}
+        {!list.length && "Файлов нет"}
+      </div>
+    </div>
+  );
+}
+function Editor({ arg, code }: { arg?: string; code: boolean }) {
+  const { docs, update, open, notify } = useOS();
+  const group = docs.filter((d) => !d.trash && d.name.endsWith(".rs") === code);
+  const [doc, choose] = useState<Doc | undefined>(() =>
+    arg ? group.find((d) => d.name === arg) : group[0],
+  );
+  const [name, title] = useState(doc?.name || ""),
+    [text, set] = useState(doc?.text || ""),
+    [preview, show] = useState(false);
+  function pick(d?: Doc) {
+    choose(d);
+    title(d?.name || "");
+    set(d?.text || "");
+    show(false);
+  }
+  function save() {
+    let n = name.trim() || (code ? "code" : "Заметка " + (docs.length + 1));
+    if (!n.includes(".")) n += code ? ".rs" : ".md";
+    if (docs.some((d) => d.name === n && d.name !== doc?.name))
+      return notify("Это имя уже занято");
+    const entry = { text, name: n };
+    update([...docs.filter((d) => d.name !== doc?.name), entry]);
+    pick(entry);
+    notify("Сохранено: " + n);
+  }
+  return (
+    <div className="box two">
+      <div className="side">
+        <button onClick={() => pick()}>
+          <Plus /> Новый
+        </button>
+        {group.map((d) => (
+          <button key={d.name} onClick={() => pick(d)}>
+            {d.name}
+          </button>
+        ))}
+      </div>
+      <div className="pane flex flex-col">
+        <div className="row">
+          <input
+            value={name}
+            onChange={(e) => title(e.target.value)}
+            placeholder="Имя файла"
+          />
+          {!code && (
+            <button onClick={() => show(!preview)}>
+              {preview ? "Правка" : "Просмотр"}
+            </button>
+          )}
+          <button onClick={save}>Сохранить</button>
+        </div>
+        {preview ? (
+          <article>
+            {text
+              .split("\n")
+              .map((l, i) =>
+                l.startsWith("# ") ? (
+                  <h2 key={i}>{l.slice(2)}</h2>
+                ) : (
+                  <p key={i}>{l}</p>
+                ),
+              )}
+          </article>
+        ) : (
+          <textarea
+            className={code ? "mono" : ""}
+            autoFocus
+            value={text}
+            placeholder={code ? "fn main() { }" : "Начните писать…"}
+            onChange={(e) => set(e.target.value)}
+          />
+        )}
+        <div className="row">
+          <a
+            download={name || "text.txt"}
+            href={"data:text/plain;charset=utf-8," + encodeURIComponent(text)}
+          >
+            <Download size={17} /> Скачать
+          </a>
+          <button onClick={() => open("ai")}>Rustic AI</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+function Browser({ arg }: { arg?: string }) {
+  const home = "https://rustyard.store",
+    normalize = (s: string) =>
+      /^https?:\/\//i.test(s)
+        ? s
+        : s.includes(".")
+          ? "https://" + s
+          : "https://www.google.com/search?q=" + encodeURIComponent(s);
+  const [tabs, set] = saved("rustic-tabs", [home]),
+    [i, index] = useState(0),
+    [addr, type] = useState(tabs[0]),
+    [past, back] = useState<string[]>([]),
+    [future, forward] = useState<string[]>([]),
+    [reload, refresh] = useState(0),
+    [marks, save] = saved<string[]>("bookmarks", []),
+    [list, show] = useState(false);
+  const url = tabs[i];
+  function go(u: string, hist = true) {
+    if (hist) {
+      back([...past, url]);
+      forward([]);
+    }
+    set(tabs.map((t, n) => (n === i ? u : t)));
+    type(u);
+    show(false);
+  }
+  useEffect(() => {
+    if (arg) go(normalize(arg));
+  }, []);
+  function select(n: number, arr: string[]) {
+    index(n);
+    type(arr[n]);
+    set(arr);
+    back([]);
+    forward([]);
+  }
+  return (
+    <div className="box browser">
+      <div className="row overflow-auto">
+        {tabs.map((t, n) => (
+          <div key={n} className={"row " + (i === n ? "selected" : "")}>
+            <button onClick={() => select(n, tabs)}>
+              {t.split("/")[2]?.slice(0, 16)}
+            </button>
+            {tabs.length > 1 && (
+              <button
+                onClick={() =>
+                  select(
+                    0,
+                    tabs.filter((_, j) => j !== n),
+                  )
+                }
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+        ))}
+        <button onClick={() => select(tabs.length, [...tabs, home])}>
+          <Plus />
+        </button>
+      </div>
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          go(normalize(addr));
+        }}
+      >
+        <button
+          type="button"
+          disabled={!past.length}
+          onClick={() => {
+            forward([url, ...future]);
+            go(past[past.length - 1], false);
+            back(past.slice(0, -1));
+          }}
+        >
+          <ArrowLeft />
+        </button>
+        <button
+          type="button"
+          disabled={!future.length}
+          onClick={() => {
+            back([...past, url]);
+            go(future[0], false);
+            forward(future.slice(1));
+          }}
+        >
+          <ArrowRight />
+        </button>
+        <button type="button" onClick={() => refresh(reload + 1)}>
+          <RotateCw />
+        </button>
+        <input value={addr} onChange={(e) => type(e.target.value)} />
+        <button
+          type="button"
+          title="Закладка"
+          onClick={() =>
+            save(
+              marks.includes(url)
+                ? marks.filter((m) => m !== url)
+                : [...marks, url],
+            )
+          }
+        >
+          <Bookmark fill={marks.includes(url) ? "orange" : "none"} />
+        </button>
+        <a href={url} target="_blank" rel="noreferrer">
+          <ExternalLink />
+        </a>
+      </form>
+      <div className="row text-xs">
+        <button onClick={() => show(!list)}>Закладки ({marks.length})</button>
+        <a href={url} target="_blank" rel="noreferrer">
+          Сайт не встроился? Открыть отдельно ↗
+        </a>
+      </div>
+      {list &&
+        marks.map((m) => (
+          <button key={m} onClick={() => go(m)}>
+            {m}
+          </button>
+        ))}
+      <iframe
+        title="Rustic Browser"
+        key={reload}
+        src={url}
+        sandbox="allow-forms allow-scripts allow-popups allow-same-origin"
+      />
+    </div>
+  );
+}
+function Terminal() {
+  const { open, docs } = useOS(),
+    [out, print] = useState([
+      "RusticOS · Виртуальный терминал\nВведите help для списка команд.",
+    ]),
+    [line, set] = useState("");
+  const ref = useRef<HTMLDivElement>(null);
+  return (
+    <div
+      className="box mono console"
+      ref={ref}
+      onClick={() => ref.current?.querySelector("input")?.focus()}
+    >
+      {out.map((s, i) => (
+        <p key={i}>{s}</p>
+      ))}
+      <form
+        className="row"
+        onSubmit={(e) => {
+          e.preventDefault();
+          const [cmd, ...args] = line.trim().split(" "),
+            s = args.join(" "),
+            files = docs.filter((d) => !d.trash);
+          let result: Record<string, string> = {
+            help:
+              "ls · cat <файл> · date · echo · pwd · whoami · uname · clear · open <приложение>\n" +
+              ids.join(", "),
+            ls: files.map((d) => d.name).join("  "),
+            cat: files.find((d) => d.name === s)?.text ?? "Файл не найден",
+            date: new Date().toLocaleString("ru"),
+            echo: s,
+            pwd: "/home/rustic",
+            whoami: "rustic",
+            uname: "RusticOS Web 0.1",
+          };
+          if (cmd === "open" && ids.includes(s as Id)) {
+            open(s as Id);
+            result.open = "Открыто: " + s;
+          }
+          print(
+            cmd === "clear"
+              ? []
+              : [
+                  ...out,
+                  "rustic ~ $ " + line,
+                  result[cmd] ?? "Неизвестная команда. Введите help",
+                ],
+          );
+          set("");
+          requestAnimationFrame(() => ref.current?.scrollTo(0, 999999));
+        }}
+      >
+        <span>rustic ~ $</span>
+        <input autoFocus value={line} onChange={(e) => set(e.target.value)} />
+      </form>
+    </div>
+  );
+}
+function Calculator() {
+  const [v, set] = useState("0"),
+    [a, mem] = useState(0),
+    [op, action] = useState(""),
+    [fresh, reset] = useState(true);
+  function hit(c: string) {
+    const b = Number(v);
+    if (c === "C") {
+      set("0");
+      action("");
+      reset(true);
+    } else if ("÷×−+=".includes(c)) {
+      const r =
+        op === "+"
+          ? a + b
+          : op === "−"
+            ? a - b
+            : op === "×"
+              ? a * b
+              : op === "÷"
+                ? a / b
+                : b;
+      mem(r);
+      set(String(r));
+      reset(true);
+      action(c === "=" ? "" : c);
+    } else if (c === "±") set(String(-b));
+    else if (c === "%") set(String(b / 100));
+    else {
+      if (c === "." && !fresh && v.includes(".")) return;
+      set((fresh || v === "0" ? (c === "." ? "0" : "") : v) + c);
+      reset(false);
+    }
+  }
+  return (
+    <div className="box calc">
+      <h2>{v}</h2>
+      {Array.from("C±%÷789×456−123+0.=").map((c) => (
+        <button key={c} onClick={() => hit(c)}>
+          {c}
+        </button>
+      ))}
+    </div>
+  );
+}
+function Calendar() {
+  const { now } = useOS(),
+    [offset, shift] = useState(0),
+    first = new Date(now.getFullYear(), now.getMonth() + offset, 1),
+    last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
+  return (
+    <div className="box cal">
+      <div className="row">
+        <button onClick={() => shift(offset - 1)}>
+          <ArrowLeft />
+        </button>
+        <button onClick={() => shift(0)}>
+          {first.toLocaleDateString("ru", { year: "numeric", month: "long" })}
+        </button>
+        <button onClick={() => shift(offset + 1)}>
+          <ArrowRight />
+        </button>
+      </div>
+      {"Пн Вт Ср Чт Пт Сб Вс".split(" ").map((s) => (
+        <b key={s}>{s}</b>
+      ))}
+      {Array.from(
+        { length: last.getDate() + ((first.getDay() + 6) % 7) },
+        (_, i) => {
+          const d = i + 1 - ((first.getDay() + 6) % 7);
+          return (
+            <span
+              key={i}
+              className={d === now.getDate() && !offset ? "selected" : ""}
+            >
+              {d > 0 ? d : ""}
+            </span>
+          );
+        },
+      )}
+    </div>
+  );
+}
+function Music() {
+  const [src, set] = useState(""),
+    [name, title] = useState("Выберите аудиофайл"),
+    { opt } = useOS(),
+    audio = useRef<HTMLAudioElement>(null);
+  useEffect(() => {
+    if (audio.current) audio.current.volume = opt.volume / 100;
+  }, [opt.volume, src]);
+  useEffect(() => () => URL.revokeObjectURL(src), [src]);
+  return (
+    <div className="box center">
+      <Icon id="music" />
+      <h3>{name}</h3>
+      <audio controls autoPlay ref={audio} src={src || undefined} />
+      <input
+        type="file"
+        accept="audio/*"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) {
+            set(URL.createObjectURL(f));
+            title(f.name);
+          }
+        }}
+      />
+    </div>
+  );
+}
+export function Content({ id, arg }: { id: Id; arg?: string }) {
+  const { opt, change, run, close, now, open } = useOS(),
+    [model, set] = useState(localStorage.model || ""),
+    [installed, install] = saved<string[]>("rustic-installed", []);
+  switch (id) {
+    case "ai":
+      return <AI />;
+    case "files":
+      return <Files arg={arg} />;
+    case "notes":
+    case "code":
+      return <Editor arg={arg} code={id === "code"} />;
+    case "browser":
+      return <Browser arg={arg} />;
+    case "terminal":
+      return <Terminal />;
+    case "calculator":
+      return <Calculator />;
+    case "calendar":
+      return <Calendar />;
+    case "music":
+      return <Music />;
+    case "settings":
+      return (
+        <div className="box">
+          <h2>Персонализация</h2>
+          <div className="row">
+            Светлая тема
+            <input
+              type="checkbox"
+              checked={opt.light}
+              onChange={() => change({ light: !opt.light })}
+            />
+          </div>
+          <div className="row">
+            Живые обои
+            <input
+              type="checkbox"
+              checked={opt.motion}
+              onChange={() => change({ motion: !opt.motion })}
+            />
+          </div>
+          <div className="row">
+            Размер значков
+            <input
+              type="range"
+              min="36"
+              max="60"
+              value={opt.size}
+              onChange={(e) => change({ size: +e.target.value })}
+            />
+          </div>
+          <Landscapes />
+          <h3>Rustic AI · Ollama</h3>
+          <p>
+            Локальный сервер localhost:11434. Оставьте пустым для режима команд.
+          </p>
+          <input
+            placeholder="Имя установленной модели"
+            value={model}
+            onChange={(e) => {
+              localStorage.model = e.target.value.trim();
+              set(e.target.value);
+            }}
+          />
+          <h3>RusticOS 0.1 · Web</h3>
+          <button onClick={() => open("zip")}>
+            <Download />
+            Скачать ZIP проекта
+          </button>
+        </div>
+      );
+    case "gallery":
+      return (
+        <div className="box">
+          <h2>Обои</h2>
+          <img
+            className="w-full rounded-xl"
+            src="./sunset.jpg"
+            style={{ filter: `hue-rotate(${[0, 190, 290][opt.hue]}deg)` }}
+          />
+          <Landscapes />
+        </div>
+      );
+    case "clock":
+      return (
+        <div className="box center">
+          <strong className="text-5xl">{now.toLocaleTimeString("ru")}</strong>
+          {now.toLocaleDateString("ru", { dateStyle: "full" })}
+        </div>
+      );
+    case "monitor":
+      return (
+        <div className="box">
+          <h2>Приложения · {run.length}</h2>
+          <p>
+            Логических ядер: {navigator.hardwareConcurrency} ·{" "}
+            {navigator.onLine ? "В сети" : "Не в сети"}
+          </p>
+          {run.map((i) => (
+            <div className="row" key={i}>
+              <Icon id={i} />
+              {names[i]}
+              <button
+                onClick={() =>
+                  confirm(
+                    "Закрыть приложение? Несохранённые изменения будут потеряны.",
+                  ) && close(i)
+                }
+              >
+                Завершить
+              </button>
+            </div>
+          ))}
+        </div>
+      );
+    case "store":
+      return (
+        <div className="box">
+          <h2>Каталог приложений</h2>
+          {ids.slice(0, -2).map((i) => (
+            <div className="row" key={i}>
+              <Icon id={i} />
+              {names[i]}
+              <button onClick={() => open(i)}>
+                Открыть <ArrowUpRight />
+              </button>
+            </div>
+          ))}
+          <h3>Дополнения</h3>
+          <button
+            onClick={() =>
+              installed.length
+                ? open("browser", "https://doc.rust-lang.org/book/")
+                : confirm("Добавить ссылку на книгу Rust в каталог?") &&
+                  install(["rust"])
+            }
+          >
+            {installed.length
+              ? "Читать The Rust Book ↗"
+              : "Добавить The Rust Book"}
+          </button>
+        </div>
+      );
+    default:
+      return null;
+  }
+}
+function Landscapes() {
+  const { opt, change } = useOS();
+  return (
+    <div className="row">
+      {["Закат", "Рассвет", "Сирень"].map((s, i) => (
+        <button key={s} onClick={() => change({ hue: i })}>
+          <img
+            className="w-16 rounded"
+            src="./sunset.jpg"
+            style={{ filter: `hue-rotate(${[0, 190, 290][i]}deg)` }}
+          />
+          {s}
+          {opt.hue === i && <Check size={16} />}
+        </button>
+      ))}
+    </div>
+  );
+}

@@ -1,0 +1,132 @@
+import {
+  Compass,
+  Terminal,
+  CodeXml,
+  Music2,
+  Settings,
+  ShoppingBag,
+  Calculator,
+  Clock,
+  Activity,
+  Image,
+  CalendarDays,
+  Search,
+  Download,
+} from "lucide-react";
+export const names = {
+  files: "Rustic Files",
+  browser: "Rustic Browser",
+  terminal: "Rustic Terminal",
+  ai: "Rustic AI",
+  code: "Rustic Code",
+  notes: "Rustic Notes",
+  music: "Rustic Music",
+  store: "Rustic Store",
+  settings: "Rustic Settings",
+  calculator: "Калькулятор",
+  clock: "Часы",
+  monitor: "Rustic Monitor",
+  gallery: "Rustic Gallery",
+  calendar: "Календарь",
+  search: "Поиск",
+  zip: "Скачать ZIP",
+};
+export type Id = keyof typeof names;
+export const ids = Object.keys(names) as Id[];
+export function Star() {
+  return (
+    <svg viewBox="0 0 72 66" width="100%" height="100%" aria-hidden>
+      <defs>
+        <linearGradient id="shine" x2=".75" y2="1">
+          <stop stopColor="#ffe5a6" />
+          <stop offset=".52" stopColor="#ffa571" />
+          <stop offset="1" stopColor="#ff633a" />
+        </linearGradient>
+      </defs>
+      <g fill="url(#shine)">
+        <path d="M31 7 Q33 7 34 12 C38 28 41 30 55 34 Q62 36 55 38 C40 42 38 45 34 60 Q32 68 30 60 C26 45 23 42 8 38 Q1 36 8 34 C23 30 26 27 30 11 Q30 8 31 7" />
+        <path d="M57 0Q59 11 70 13Q59 15 57 26Q55 15 44 13Q55 11 57 0M59 44Q60 51 68 53Q60 54 59 62Q57 54 50 53Q57 51 59 44" />
+      </g>
+    </svg>
+  );
+}
+export function Crab() {
+  return (
+    <svg width="27" height="24" viewBox="0 0 32 26" fill="currentColor">
+      <path d="M6 13Q7 6 16 6T26 13L31 17L31 21L26 17L29 23L26 23L22 18L23 24H20L18 19H14L12 24H9L10 18L6 23H3L6 17L1 21V17Z" />
+      <path d="M9 13Q-2 11 3 1L5 6L10 4L7 9L11 10M23 13Q34 11 29 1L27 6L22 4L25 9L21 10" />
+      <circle cx="12.5" cy="12" r="1.6" fill="#33252a" />
+      <circle cx="19.5" cy="12" r="1.6" fill="#33252a" />
+    </svg>
+  );
+}
+export function Folder({ home = false }: { home?: boolean }) {
+  return (
+    <svg viewBox="0 0 56 52" width="100%" height="100%">
+      <defs>
+        <linearGradient id="front" x2="0" y2="1">
+          <stop stopColor="#89daff" />
+          <stop offset="1" stopColor="#2885ee" />
+        </linearGradient>
+      </defs>
+      <path fill="#2380df" d="M2 43V10Q2 5 7 5H20L26 10H49Q54 10 54 15V43Z" />
+      <rect x="5" y="13" width="46" height="25" rx="3" fill="#d5f4ff" />
+      <rect x="2" y="16" width="52" height="32" rx="5" fill="url(#front)" />
+      {home && (
+        <path
+          fill="#fff"
+          opacity=".9"
+          d="M17 31L28 21L39 31H36V41H30V34H26V41H20V31Z"
+        />
+      )}
+    </svg>
+  );
+}
+const designs = {
+  browser: [Compass, "#58e4ff,#0755ee"],
+  terminal: [Terminal, "#444652,#101017"],
+  code: [CodeXml, "#52acff,#2551d4"],
+  music: [Music2, "#ff8492,#ec144b"],
+  settings: [Settings, "#b6bdc8,#505769"],
+  store: [ShoppingBag, "#ffbd58,#fa5121"],
+  calculator: [Calculator, "#565663,#111"],
+  clock: [Clock, "#777,#212330"],
+  monitor: [Activity, "#54dfa4,#066760"],
+  gallery: [Image, "#ff9e7d,#bd3289"],
+  calendar: [CalendarDays, "#fd928e,#e83232"],
+  zip: [Download, "#7a9eff,#5758ed"],
+  search: [Search, "#b0bcce,#353745"],
+} as const;
+export function Icon({ id }: { id: Id | "menu" }) {
+  if (id === "files")
+    return (
+      <span className="folder">
+        <Folder />
+      </span>
+    );
+  if (id === "ai")
+    return (
+      <span className="tile aiIcon">
+        <Star />
+      </span>
+    );
+  if (id === "menu")
+    return (
+      <span className="tile gridIcon">
+        {Array.from({ length: 9 }, (_, i) => (
+          <i key={i} />
+        ))}
+      </span>
+    );
+  if (id === "notes") return <span className="tile paper" />;
+  const [I, color] = designs[id];
+  return (
+    <span className="tile" style={{ background: `linear-gradient(${color})` }}>
+      <I
+        size="72%"
+        strokeWidth={id === "browser" ? 1.5 : 2.3}
+        fill={id === "music" ? "white" : "none"}
+      />
+    </span>
+  );
+}

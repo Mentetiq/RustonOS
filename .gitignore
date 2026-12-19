@@ -1,0 +1,5 @@
+﻿node_modules/
+dist/
+public/RusticOS.zip
+*.log
+.DS_Store
