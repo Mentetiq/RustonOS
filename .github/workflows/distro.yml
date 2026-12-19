@@ -1,0 +1,70 @@
+name: Distro
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kernel:
+    uses: ./.github/workflows/kernel.yml
+
+  distro:
+    name: Alpha disk image (qcow2)
+    needs: kernel
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download kernel artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: rustonos-kernel
+          path: kernel/out
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            mmdebstrap debian-archive-keyring fdisk e2fsprogs util-linux \
+            grub-pc-bin grub2-common qemu-utils zip ca-certificates
+
+      - name: Build web shell
+        run: |
+          npm ci --no-audit --no-fund
+          zip -rq public/RustonOS.zip \
+            README.md index.html package.json package-lock.json tsconfig.json vite.config.ts \
+            src public/sunset.jpg public/apps kernel distro .github \
+            -x 'public/RustonOS.zip'
+          npm run build
+
+      - name: Build distribution image
+        run: sudo -E bash distro/build.sh
+
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustonos-distro
+          path: distro/out/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Job summary
+        run: |
+          {
+            echo "### RustonOS alpha distro"
+            echo '```'
+            cat distro/out/BUILD-INFO
+            cat distro/out/SHA256SUMS
+            ls -lh distro/out
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

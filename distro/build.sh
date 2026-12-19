@@ -1,0 +1,179 @@
+#!/usr/bin/env bash
+# Сборка alpha-образа дистрибутива RustonOS.
+# Основа: Debian bookworm (minbase) + Xorg + openbox + Chromium kiosk + веб-оболочка RustonOS.
+# Ядро: kernel/out/bzImage (Linux 6.18.68-rustonos). Загрузчик: GRUB (BIOS/MBR).
+# Запуск: sudo -E bash distro/build.sh (нужны root, loop-устройства и пакеты из distro/README.md).
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DISTRO="$ROOT/distro"
+WORK="$DISTRO/.work"
+ROOTFS="$WORK/rootfs"
+MNT="$WORK/mnt"
+OUT="$DISTRO/out"
+KERNEL_RELEASE="${KERNEL_RELEASE:-$(tr -d '[:space:]' < "$ROOT/kernel/version")-rustonos}"
+BZIMAGE="${BZIMAGE:-$ROOT/kernel/out/bzImage}"
+SYSMAP="${SYSMAP:-$ROOT/kernel/out/System.map}"
+KCONFIG="${KCONFIG:-$ROOT/kernel/out/config}"
+WEB_DIST="${WEB_DIST:-$ROOT/dist}"
+SUITE="${DEBIAN_SUITE:-bookworm}"
+MIRROR="${DEBIAN_MIRROR:-http://deb.debian.org/debian}"
+IMG_SIZE="${IMG_SIZE:-4G}"
+HOST="rustonos"
+
+log() { printf '\n\033[1;33m==> %s\033[0m\n' "$*"; }
+
+if [ "$(id -u)" -ne 0 ]; then
+  echo "Запустите через sudo: sudo -E bash distro/build.sh" >&2
+  exit 1
+fi
+if [ ! -f "$BZIMAGE" ]; then
+  echo "Не найдено ядро: $BZIMAGE (сначала соберите kernel/)" >&2
+  exit 1
+fi
+if [ ! -f "$WEB_DIST/index.html" ]; then
+  echo "Не найдена веб-сборка: $WEB_DIST/index.html (выполните npm run build)" >&2
+  exit 1
+fi
+
+log "Очистка рабочих каталогов"
+rm -rf "$WORK" "$OUT"
+mkdir -p "$WORK" "$MNT" "$OUT"
+
+# Пакеты rootfs. Рекомендации apt отключены, поэтому всё нужное перечислено явно.
+PKGS="systemd-sysv udev dbus ca-certificates fonts-dejavu-core xkb-data \
+xserver-xorg-core xserver-xorg-legacy xserver-xorg-video-fbdev xserver-xorg-video-vesa \
+xserver-xorg-input-libinput xinit x11-xserver-utils openbox libgl1-mesa-dri libegl1 libgles2 \
+chromium python3 iproute2"
+PKG_INCLUDE="$(printf '%s' "$PKGS" | tr -s '[:space:]' ',' | sed 's/,$//')"
+
+log "mmdebstrap: Debian $SUITE (minbase + Xorg + Chromium)"
+mmdebstrap \
+  --variant=minbase \
+  --arch=amd64 \
+  --components=main \
+  --include="$PKG_INCLUDE" \
+  --keyring=/usr/share/keyrings/debian-archive-keyring.gpg \
+  --aptopt='APT::Install-Recommends "false";' \
+  --aptopt='APT::Install-Suggests "false";' \
+  "$SUITE" "$ROOTFS" "$MIRROR"
+
+log "Настройка rootfs"
+echo "$HOST" > "$ROOTFS/etc/hostname"
+cat > "$ROOTFS/etc/hosts" <<EOF
+127.0.0.1 localhost $HOST
+::1 localhost ip6-localhost ip6-loopback
+EOF
+printf 'nameserver 10.0.2.3\nnameserver 1.1.1.1\n' > "$ROOTFS/etc/resolv.conf"
+
+# Фиксированный machine-id, чтобы systemd не запускал first-boot-мастер.
+printf '%s\n' "$(cat /proc/sys/kernel/random/uuid | tr -d '-')" > "$ROOTFS/etc/machine-id"
+
+# Пользователь ruston (пароль ruston) и root (пароль ruston; для alpha).
+chroot "$ROOTFS" useradd -m -s /bin/bash ruston
+echo 'ruston:ruston' | chroot "$ROOTFS" chpasswd
+echo 'root:ruston' | chroot "$ROOTFS" chpasswd
+
+# Ядро RustonOS
+install -m 0644 "$BZIMAGE" "$ROOTFS/boot/vmlinuz-$KERNEL_RELEASE"
+[ -f "$SYSMAP" ] && install -m 0644 "$SYSMAP" "$ROOTFS/boot/System.map-$KERNEL_RELEASE"
+[ -f "$KCONFIG" ] && install -m 0644 "$KCONFIG" "$ROOTFS/boot/config-$KERNEL_RELEASE"
+
+# Оверлей (systemd units, Xwrapper, .bash_profile, session.sh)
+cp -a "$DISTRO/rootfs-overlay/." "$ROOTFS/"
+chmod 0755 "$ROOTFS/opt/rustonos/session.sh"
+
+# Веб-оболочка (собранный dist/)
+mkdir -p "$ROOTFS/opt/rustonos"
+cp -a "$WEB_DIST/." "$ROOTFS/opt/rustonos/"
+chmod -R a+rX "$ROOTFS/opt/rustonos"
+chown -R ruston:ruston "$ROOTFS/home/ruston"
+
+log "systemd: включаю сервисы"
+chroot "$ROOTFS" systemctl enable \
+  rustonos-web.service systemd-networkd.service \
+  getty@tty1.service serial-getty@ttyS0.service
+chroot "$ROOTFS" systemctl mask systemd-firstboot.service >/dev/null 2>&1 || true
+chroot "$ROOTFS" systemctl disable apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
+
+log "Чистка rootfs"
+chroot "$ROOTFS" apt-get clean
+rm -rf "$ROOTFS/var/lib/apt/lists/"* "$ROOTFS/var/cache/apt/archives/"*.deb
+rm -rf "$ROOTFS/tmp/"* "$ROOTFS/usr/share/doc/"* "$ROOTFS/usr/share/man/"* "$ROOTFS/usr/share/info/"*
+for d in "$ROOTFS/usr/lib/chromium/locales" "$ROOTFS/usr/lib/chromium-browser/locales"; do
+  if [ -d "$d" ]; then
+    find "$d" -type f -name '*.pak' ! -name 'en-US.pak' ! -name 'ru.pak' -delete
+  fi
+done
+rm -rf "$ROOTFS/var/log/"* "$ROOTFS/root/.bash_history" 2>/dev/null || true
+du -sh "$ROOTFS"
+
+log "Сборка дискового образа ($IMG_SIZE, MBR + ext4 + GRUB BIOS)"
+IMG_RAW="$OUT/rustonos-alpha.img"
+truncate -s "$IMG_SIZE" "$IMG_RAW"
+sfdisk --quiet "$IMG_RAW" <<'EOF'
+label: dos
+unit: sectors
+start=2048, type=83, bootable
+EOF
+
+LOOP="$(losetup --find --show --partscan "$IMG_RAW")"
+cleanup_loop() {
+  set +e
+  mountpoint -q "$MNT" && umount "$MNT"
+  losetup -d "$LOOP" 2>/dev/null
+}
+trap cleanup_loop EXIT
+
+PART="${LOOP}p1"
+for _ in $(seq 1 50); do [ -b "$PART" ] && break; sleep 0.2; done
+[ -b "$PART" ] || { echo "Не появился раздел $PART" >&2; exit 1; }
+
+mkfs.ext4 -q -F -L rustonos-root -O '^orphan_file,^metadata_csum_seed' "$PART"
+mount "$PART" "$MNT"
+cp -a "$ROOTFS/." "$MNT/"
+
+mkdir -p "$MNT/boot/grub"
+cat > "$MNT/boot/grub/grub.cfg" <<EOF
+set default=0
+set timeout=1
+set gfxpayload=1024x768x32
+insmod part_msdos
+insmod ext2
+search --no-floppy --file --set=root /boot/vmlinuz-$KERNEL_RELEASE
+menuentry "RustonOS alpha (Linux $KERNEL_RELEASE)" {
+  echo "Booting RustonOS alpha..."
+  linux /boot/vmlinuz-$KERNEL_RELEASE root=/dev/vda1 rw rootfstype=ext4 rootwait console=tty0 console=ttyS0,115200 loglevel=4
+}
+EOF
+
+grub-install --target=i386-pc --boot-directory="$MNT/boot" --modules="part_msdos ext2" --recheck "$LOOP"
+
+sync
+umount "$MNT"
+losetup -d "$LOOP"
+trap - EXIT
+
+log "Конвертация в qcow2"
+qemu-img convert -f raw -O qcow2 -c "$IMG_RAW" "$OUT/rustonos-alpha.qcow2"
+rm -f "$IMG_RAW"
+
+cat > "$OUT/BUILD-INFO" <<EOF
+name: RustonOS alpha distro
+base: Debian $SUITE (minbase)
+kernel: $KERNEL_RELEASE
+display: Xorg + openbox + Chromium kiosk (http://127.0.0.1:8080/)
+web_shell: /opt/rustonos (RustonOS web prototype)
+login: ruston / ruston (autologin on tty1); root autologin on ttyS0
+boot: BIOS/MBR GRUB, root=/dev/vda1 (virtio-blk)
+built_at_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)
+EOF
+
+(
+  cd "$OUT"
+  sha256sum rustonos-alpha.qcow2 > SHA256SUMS
+)
+
+log "Готово"
+ls -lh "$OUT"
+cat "$OUT/BUILD-INFO"

@@ -4,7 +4,9 @@ public/RustonOS.zip
 *.log
 .DS_Store
 
-# Артефакты сборки ядра
+# Артефакты сборки ядра и дистрибутива
 kernel/.work/
 kernel/out/
 kernel/init/init
+distro/.work/
+distro/out/

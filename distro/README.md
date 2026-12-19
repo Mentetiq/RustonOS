@@ -1,0 +1,58 @@
+# RustonOS alpha — дистрибутив (образ для QEMU)
+
+Первый alpha-образ дистрибутива RustonOS: загружается через GRUB (BIOS/MBR), стартует наше ядро `6.18.68-rustonos` и автоматически открывает **веб-оболочку RustonOS** (собранный `dist/` из корня репозитория) на весь экран — с тем самым внешним видом из HTML-прототипа: обои, верхняя панель, док, Rustic AI, Store × Rustyard и остальные приложения.
+
+## Что внутри
+
+- **Ядро:** `kernel/out/bzImage` (Linux 6.18.68-rustonos; DRM bochs/virtio-gpu, framebuffer, VT, evdev, virtio-blk/net, ext4, systemd-минимум).
+- **База:** Debian 12 bookworm (`minbase`), systemd, systemd-networkd (DHCP в QEMU user-net).
+- **Графика:** Xorg (modesetting/bochs DRM, fallback fbdev/vesa), openbox, Chromium в режиме kiosk.
+- **Оболочка:** `/opt/rustonos` (веб-сборка) раздаётся локальным `python3 -m http.server` на `127.0.0.1:8080` (systemd unit `rustonos-web.service`); Chromium открывает `http://127.0.0.1:8080/` в kiosk-режиме.
+- **Автозапуск:** автологин `ruston` на `tty1` → `startx /opt/rustonos/session.sh`; для отладки — автологин `root` на `ttyS0` (serial).
+- **Загрузчик:** GRUB (i386-pc) в MBR; раздел 1 (ext4, метка `rustonos-root`) — корень; `root=/dev/vda1` (virtio-blk).
+- Initramfs для загрузки не нужен: ext4 и virtio-blk встроены в ядро.
+
+## Сборка
+
+Вручную (Linux с root и loop-устройствами; в CI — GitHub Actions workflow **Distro**):
+
+```bash
+# нужны: mmdebstrap debian-archive-keyring fdisk e2fsprogs util-linux grub-pc-bin grub2-common qemu-utils zip
+npm ci && npm run build
+bash kernel/build.sh          # или взять kernel/out/bzImage из артефакта Kernel
+sudo -E bash distro/build.sh
+```
+
+Результат в `distro/out/` (не коммитится):
+
+| Файл | Что это |
+|---|---|
+| `rustonos-alpha.qcow2` | готовый диск дистрибутива для QEMU (BIOS) |
+| `SHA256SUMS` | контрольная сумма образа |
+| `BUILD-INFO` | версия ядра, база, время сборки |
+
+## Запуск в QEMU
+
+```bash
+qemu-system-x86_64 \
+  -m 3072 -smp 2 -vga std \
+  -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0 \
+  -serial stdio
+```
+
+Без `-serial stdio` (в фоне) serial можно направить в файл или TCP. Для отладки удобно:
+`-serial tcp:127.0.0.1:4444,server,nowait` (root-шелл на ttyS0 после автологина) и монитор QEMU `-monitor tcp:127.0.0.1:5555,server,nowait` (например, `screendump screen.ppm`).
+
+Логин в системе: `ruston` / `ruston` (root / `ruston`). В QEMU пользователь входит автоматически.
+
+Чтобы получить raw-образ для записи на USB (BIOS): `qemu-img convert -O raw distro/out/rustonos-alpha.qcow2 rustonos-alpha.img`.
+
+## Ограничения alpha
+
+- Только BIOS/MBR (UEFI-загрузка и ISO-образ — позже).
+- Только QEMU-совместимое железо: virtio-blk/net, VGA std, PS/2. Драйверы для реального ПК (NVMe, USB, сетевые карты, Wi-Fi, GPU NVIDIA) не включены.
+- Chromium запущен с `--disable-gpu` (программный рендеринг) и `--no-sandbox` (alpha).
+- Сеть настроена под QEMU user-net: DHCP + DNS `10.0.2.3` в `/etc/resolv.conf`.
+- Автологин root на serial включён только для отладки.
+- Данные в образе не шифруются, обновлений и установщика нет.

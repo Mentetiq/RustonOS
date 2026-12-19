@@ -1,0 +1,14 @@
+[Unit]
+Description=RustonOS web shell static server
+After=local-fs.target
+Before=graphical.target
+
+[Service]
+Type=simple
+User=ruston
+ExecStart=/usr/bin/python3 -m http.server 8080 --bind 127.0.0.1 --directory /opt/rustonos
+Restart=always
+RestartSec=1
+
+[Install]
+WantedBy=multi-user.target
