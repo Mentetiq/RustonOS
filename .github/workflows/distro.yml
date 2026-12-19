@@ -5,25 +5,34 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  kernel:
-    uses: ./.github/workflows/kernel.yml
-
   distro:
     name: Alpha disk image (qcow2)
-    needs: kernel
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Find latest successful Kernel run
+        id: kr
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow kernel.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          test -n "$id"
+          echo "Using kernel from run $id"
+          echo "run_id=$id" >> "$GITHUB_OUTPUT"
+
       - name: Download kernel artifact
         uses: actions/download-artifact@v4
         with:
           name: rustonos-kernel
           path: kernel/out
+          run-id: ${{ steps.kr.outputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

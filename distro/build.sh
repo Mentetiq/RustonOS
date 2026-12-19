@@ -87,7 +87,9 @@ chmod 0755 "$ROOTFS/opt/rustonos/session.sh"
 mkdir -p "$ROOTFS/opt/rustonos"
 cp -a "$WEB_DIST/." "$ROOTFS/opt/rustonos/"
 chmod -R a+rX "$ROOTFS/opt/rustonos"
-chown -R ruston:ruston "$ROOTFS/home/ruston"
+RUSTON_UID="$(chroot "$ROOTFS" id -u ruston)"
+RUSTON_GID="$(chroot "$ROOTFS" id -g ruston)"
+chown -R "$RUSTON_UID:$RUSTON_GID" "$ROOTFS/home/ruston"
 
 log "systemd: включаю сервисы"
 chroot "$ROOTFS" systemctl enable \
