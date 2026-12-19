@@ -41,6 +41,9 @@ const keywords: Partial<Record<Id, string>> = {
   vault: "пароли хранилище сейф",
   archive: "архив архивы zip распаковка",
   screenshot: "скриншот снимок экрана запись",
+  argus: "диспетчер задач процессы производительность task manager",
+  prism: "загрузки менеджер загрузок скачивание download manager idm",
+  rustyfiles: "файловый менеджер проводник файлы file manager",
   search: "поиск найти",
   zip: "скачать исходники проекта",
 };

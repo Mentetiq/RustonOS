@@ -24,7 +24,6 @@ import {
   Download,
   Star as Bookmark,
   Check,
-  ArrowUpRight,
   Clapperboard,
   Brush,
   Eraser,
@@ -56,6 +55,12 @@ import {
   writeClips,
   type ClipItem,
 } from "./clip";
+import { copyText, downloadBlob, downloadBytes, fmtSize } from "./utils/browser";
+import StoreApp from "./store";
+import PrismApp from "./prism";
+import ArgusApp from "./argus";
+import RustyFilesApp from "./rustyfiles";
+import RustyardHome from "./rustyardHome";
 
 const te = new TextEncoder();
 const td = new TextDecoder();
@@ -66,51 +71,6 @@ const stamp = (t: number) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-function fmtSize(b: number) {
-  return b < 1024
-    ? b + " Б"
-    : b < 1048576
-      ? (b / 1024).toFixed(1) + " КБ"
-      : (b / 1048576).toFixed(2) + " МБ";
-}
-function downloadBlob(name: string, blob: Blob) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 5000);
-}
-function downloadBytes(
-  name: string,
-  bytes: Uint8Array,
-  type = "application/octet-stream",
-) {
-  downloadBlob(name, new Blob([new Uint8Array(bytes).buffer], { type }));
-}
-async function copyText(text: string) {
-  try {
-    if (!navigator.clipboard?.writeText) throw new Error("no clipboard api");
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    try {
-      const ta = document.createElement("textarea");
-      ta.value = text;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      const ok = document.execCommand("copy");
-      ta.remove();
-      return ok;
-    } catch {
-      return false;
-    }
-  }
-}
 const actions = [
   ["Организовать файлы", FolderOpen, "#ffb562", "files"],
   ["Написать код", CodeXml, "#aa9afe", "code"],
@@ -164,6 +124,12 @@ function AI() {
         архив: "archive",
         скрин: "screenshot",
         запис: "screenshot",
+        аргус: "argus",
+        диспетчер: "argus",
+        призм: "prism",
+        загруз: "prism",
+        проводник: "rustyfiles",
+        растифайлс: "rustyfiles",
       }).find(([k]) => q.includes(k))?.[1] as Id | undefined);
     if (/^(найди|поиск|найти)/.test(q)) {
       open("search", s.replace(/^\S+\s*(документ|файл)?\s*/i, ""));
@@ -612,12 +578,16 @@ function Browser({ arg }: { arg?: string }) {
             {m}
           </button>
         ))}
-      <iframe
-        title="Rustic Browser"
-        key={reload}
-        src={url}
-        sandbox="allow-forms allow-scripts allow-popups allow-same-origin"
-      />
+      {url.replace(/\/+$/, "") === home ? (
+        <RustyardHome onNavigate={(u) => go(normalize(u))} />
+      ) : (
+        <iframe
+          title="Rustic Browser"
+          key={reload + url}
+          src={url}
+          sandbox="allow-forms allow-scripts allow-popups allow-same-origin"
+        />
+      )}
     </div>
   );
 }
@@ -1894,8 +1864,7 @@ function ScreenshotApp() {
 
 export function Content({ id, arg }: { id: Id; arg?: string }) {
   const { opt, change, run, close, now, open } = useOS(),
-    [model, set] = useState(localStorage.model || ""),
-    [installed, install] = saved<string[]>("rustic-installed", []);
+    [model, set] = useState(localStorage.model || "");
   switch (id) {
     case "ai":
       return <AI />;
@@ -1926,6 +1895,14 @@ export function Content({ id, arg }: { id: Id; arg?: string }) {
       return <ArchiveApp />;
     case "screenshot":
       return <ScreenshotApp />;
+    case "argus":
+      return <ArgusApp />;
+    case "prism":
+      return <PrismApp />;
+    case "rustyfiles":
+      return <RustyFilesApp />;
+    case "store":
+      return <StoreApp />;
     case "settings":
       return (
         <div className="box">
@@ -2018,34 +1995,6 @@ export function Content({ id, arg }: { id: Id; arg?: string }) {
               </button>
             </div>
           ))}
-        </div>
-      );
-    case "store":
-      return (
-        <div className="box">
-          <h2>Каталог приложений</h2>
-          {ids.slice(0, -2).map((i) => (
-            <div className="row" key={i}>
-              <Icon id={i} />
-              {names[i]}
-              <button onClick={() => open(i)}>
-                Открыть <ArrowUpRight />
-              </button>
-            </div>
-          ))}
-          <h3>Дополнения</h3>
-          <button
-            onClick={() =>
-              installed.length
-                ? open("browser", "https://doc.rust-lang.org/book/")
-                : confirm("Добавить ссылку на книгу Rust в каталог?") &&
-                  install(["rust"])
-            }
-          >
-            {installed.length
-              ? "Читать The Rust Book ↗"
-              : "Добавить The Rust Book"}
-          </button>
         </div>
       );
     default:

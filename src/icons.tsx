@@ -40,6 +40,9 @@ export const names = {
   vault: "Rustic Vault",
   archive: "Archive",
   screenshot: "Screenshot",
+  argus: "Argus",
+  prism: "Prism",
+  rustyfiles: "rustyfiles",
   search: "Поиск",
   zip: "Скачать ZIP",
 };
@@ -112,10 +115,25 @@ const designs = {
   vault: [LockKeyhole, "#f5cb63,#a15c16"],
   archive: [Package, "#c6a37a,#7a4e2a"],
   screenshot: [Camera, "#b7f06b,#3f8a2a"],
+  argus: [Activity, "#4cc2ff,#1f2228"],
+  prism: [Download, "#8f8cff,#3b2bd6"],
+  rustyfiles: [Activity, "#ffb347,#1f2228"],
   zip: [Download, "#7a9eff,#5758ed"],
   search: [Search, "#b0bcce,#353745"],
 } as const;
+const brandIcons: Partial<Record<Id, string>> = {
+  argus: "./apps/argus-48.svg",
+  prism: "./apps/prism.png",
+  rustyfiles: "./apps/rustyfiles.png",
+};
 export function Icon({ id }: { id: Id | "menu" }) {
+  const src = id !== "menu" ? brandIcons[id] : undefined;
+  if (src)
+    return (
+      <span className="tile brandTile">
+        <img src={src} alt="" draggable={false} />
+      </span>
+    );
   if (id === "files")
     return (
       <span className="folder">
