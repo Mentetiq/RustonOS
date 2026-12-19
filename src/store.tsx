@@ -169,7 +169,7 @@ function AppDetail({
         <div className="ry-detail-title">
           <h3>
             {a.name}
-            {builtin && <span className="ry-pill builtin">встроено в RusticOS</span>}
+            {builtin && <span className="ry-pill builtin">встроено в RustonOS</span>}
             {installed && <span className="ry-pill ok"><Check size={11} /> установлено</span>}
           </h3>
           <div className="ry-detail-sub">
@@ -202,7 +202,7 @@ function AppDetail({
       <div className="ry-actions">
         {builtin ? (
           <button className="vault-primary" onClick={() => open(a.id as Id)}>
-            Открыть в RusticOS
+            Открыть в RustonOS
           </button>
         ) : installed ? (
           <button onClick={() => onRemove(a.id)}>
@@ -570,7 +570,7 @@ export default function StoreApp() {
                 <>
                   <div className="ry-hero">
                     <div className="ry-hero-copy">
-                      <span className="ry-hero-kicker">Rustyard · встроено в RusticOS</span>
+                      <span className="ry-hero-kicker">Rustyard · встроено в RustonOS</span>
                       <h3>Магазин приложений на Rust</h3>
                       <p>
                         Открытый магазин и пакетный менеджер Rust-программ для
@@ -592,7 +592,7 @@ export default function StoreApp() {
                     </div>
                   </div>
                   <div className="ry-listhead ry-feathead">
-                    <h3>Встроено в RusticOS</h3>
+                    <h3>Встроено в RustonOS</h3>
                     <span className="ry-count">
                       веб-версии приложений из Rustyard
                     </span>

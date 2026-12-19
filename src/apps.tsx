@@ -594,7 +594,7 @@ function Browser({ arg }: { arg?: string }) {
 function Terminal() {
   const { open, docs } = useOS(),
     [out, print] = useState([
-      "RusticOS · Виртуальный терминал\nВведите help для списка команд.",
+      "RustonOS · Виртуальный терминал\nВведите help для списка команд.",
     ]),
     [line, set] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -624,7 +624,7 @@ function Terminal() {
             echo: s,
             pwd: "/home/rustic",
             whoami: "rustic",
-            uname: "RusticOS Web 0.1",
+            uname: "RustonOS Web 0.1",
           };
           if (cmd === "open" && ids.includes(s as Id)) {
             open(s as Id);
@@ -953,7 +953,7 @@ function Paint() {
   function save() {
     canvas.current!.toBlob((b) => {
       if (!b) return;
-      downloadBlob("rusticos-paint-" + Date.now() + ".png", b);
+      downloadBlob("rustonos-paint-" + Date.now() + ".png", b);
       notify("Рисунок сохранён в PNG");
     }, "image/png");
   }
@@ -1062,7 +1062,7 @@ function ClipboardApp() {
     <div className="box clipapp">
       <h2>Clipboard</h2>
       <p className="sub">
-        Всё, что вы копируете внутри RusticOS, попадает в эту историю. Данные
+        Всё, что вы копируете внутри RustonOS, попадает в эту историю. Данные
         хранятся только в этом браузере.
       </p>
       <div className="clip-tools">
@@ -1804,7 +1804,7 @@ function ScreenshotApp() {
   const saveUrl = (url: string, ext: string) => {
     const a = document.createElement("a");
     a.href = url;
-    a.download = "rusticos-" + (ext === "png" ? "screenshot-" : "recording-") + Date.now() + "." + ext;
+    a.download = "rustonos-" + (ext === "png" ? "screenshot-" : "recording-") + Date.now() + "." + ext;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -1814,7 +1814,7 @@ function ScreenshotApp() {
     <div className="box shot">
       <h2>Screenshot</h2>
       <p className="sub">
-        Снимки и запись экрана делаются средствами браузера: RusticOS попросит
+        Снимки и запись экрана делаются средствами браузера: RustonOS попросит
         выбрать окно, вкладку или весь экран. Данные никуда не отправляются.
       </p>
       <div className="shot-actions">
@@ -1946,7 +1946,7 @@ export function Content({ id, arg }: { id: Id; arg?: string }) {
               set(e.target.value);
             }}
           />
-          <h3>RusticOS 0.1 · Web</h3>
+          <h3>RustonOS 0.1 · Web</h3>
           <button onClick={() => open("zip")}>
             <Download />
             Скачать ZIP проекта

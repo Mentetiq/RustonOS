@@ -66,7 +66,7 @@ function iconFor(name: string, kind: "file" | "directory") {
   return <File size={17} />;
 }
 
-/** rustyfiles — веб-версия файлового менеджера из Rustyard: реальные папки + документы RusticOS. */
+/** rustyfiles — веб-версия файлового менеджера из Rustyard: реальные папки + документы RustonOS. */
 export default function RustyFilesApp() {
   const { docs, open, notify } = useOS();
   const supportsFs = typeof getPicker() !== "undefined";
@@ -340,7 +340,7 @@ export default function RustyFilesApp() {
         <div className="rf-head-title">
           <h2>rustyfiles</h2>
           <small>
-            Файловый менеджер для RusticOS · веб-версия rustyfiles из Rustyard
+            Файловый менеджер для RustonOS · веб-версия rustyfiles из Rustyard
           </small>
         </div>
         <button className="rf-open" onClick={pickFolder}>
@@ -365,7 +365,7 @@ export default function RustyFilesApp() {
           ) : (
             <span className="rf-crumb">
               <span className="rf-vpath">
-                <Home size={13} /> Документы RusticOS
+                <Home size={13} /> Документы RustonOS
               </span>
             </span>
           )}
@@ -446,7 +446,7 @@ export default function RustyFilesApp() {
               <button
                 className="rf-row"
                 key={d.name}
-                title="Открыть в редакторе RusticOS"
+                title="Открыть в редакторе RustonOS"
                 onClick={() =>
                   open(d.name.endsWith(".rs") ? "code" : "notes", d.name)
                 }
@@ -460,7 +460,7 @@ export default function RustyFilesApp() {
                 </span>
                 <span className="rf-name">{d.name}</span>
                 <span className="rf-size">{d.text.length} симв.</span>
-                <span className="rf-date">RusticOS</span>
+                <span className="rf-date">RustonOS</span>
               </button>
             ))
           ) : (
@@ -476,7 +476,7 @@ export default function RustyFilesApp() {
               <span className="rf-pbig">
                 <FolderOpen size={30} />
               </span>
-              <b>Документы RusticOS</b>
+              <b>Документы RustonOS</b>
               <p>
                 Сейчас показаны виртуальные заметки и файлы кода оболочки — нажмите
                 на файл, чтобы открыть его в Rustic Notes или Rustic Code.
@@ -489,7 +489,7 @@ export default function RustyFilesApp() {
               {!supportsFs && (
                 <p className="rf-warn">
                   Этот браузер не поддерживает File System Access API. Откройте
-                  RusticOS в Chrome, Edge или Brave на localhost / HTTPS.
+                  RustonOS в Chrome, Edge или Brave на localhost / HTTPS.
                 </p>
               )}
               <button onClick={() => open("notes", "new")}>
@@ -565,7 +565,7 @@ export default function RustyFilesApp() {
         <span>
           {real
             ? `${shown.length} объектов${sel ? " · выбрано: " + sel.name : ""}`
-            : `${docsShown.length} документов RusticOS`}
+            : `${docsShown.length} документов RustonOS`}
         </span>
         <span>
           {supportsFs

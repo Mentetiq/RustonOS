@@ -50,7 +50,7 @@ function Bar({ value, max }: { value: number; max: number }) {
   );
 }
 
-/** Argus — веб-версия диспетчера задач из Rustyard для RusticOS. */
+/** Argus — веб-версия диспетчера задач из Rustyard для RustonOS. */
 export default function ArgusApp() {
   const { run, close, notify } = useOS();
   const [tab, setTab] = useState<"proc" | "perf">("proc");
@@ -189,7 +189,7 @@ export default function ArgusApp() {
                 <span className="ag-mini">
                   <img src="./apps/argus-48.svg" alt="" />
                 </span>
-                <b>RusticOS Shell</b>
+                <b>RustonOS Shell</b>
               </span>
               <span className="ag-type">системный процесс</span>
               <span className="ag-act">
@@ -222,7 +222,7 @@ export default function ArgusApp() {
             ))}
           </div>
           <p className="ry-hint">
-            В веб-прототипе «процессы» — это открытые окна RusticOS и сама
+            В веб-прототипе «процессы» — это открытые окна RustonOS и сама
             оболочка. Завершение окна закрывает приложение. Нативная версия Argus
             для Windows управляет процессами системы; её ставит Rustyard командой{" "}
             <code>rustyard install argus</code>.
@@ -306,7 +306,7 @@ export default function ArgusApp() {
             </div>
           </div>
           <p className="ry-hint">
-            Argus в RusticOS показывает реальные метрики браузерного окружения
+            Argus в RustonOS показывает реальные метрики браузерного окружения
             оболочки: FPS, JS heap, хранилище и железо. Нативный Argus из
             Rustyard — отдельная программа для Windows с процессами, службами,
             портами и историей нагрузки.

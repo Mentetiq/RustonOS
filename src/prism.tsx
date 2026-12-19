@@ -297,8 +297,8 @@ export default function PrismApp() {
   const doneCount = items.filter((i) => i.status === "done").length;
   const zipDemo =
     typeof location !== "undefined"
-      ? new URL("./RusticOS.zip", location.href).href
-      : "./RusticOS.zip";
+      ? new URL("./RustonOS.zip", location.href).href
+      : "./RustonOS.zip";
   const readmeDemo =
     "https://raw.githubusercontent.com/rustyardorg/rustyard/main/README.md";
 
@@ -309,7 +309,7 @@ export default function PrismApp() {
         <div className="pr-head-title">
           <h2>Prism</h2>
           <small>
-            Менеджер загрузок для RusticOS · веб-версия Prism из Rustyard
+            Менеджер загрузок для RustonOS · веб-версия Prism из Rustyard
           </small>
         </div>
         <a
@@ -345,7 +345,7 @@ export default function PrismApp() {
           README Rustyard
         </button>
         <button type="button" onClick={() => add(zipDemo)}>
-          RusticOS.zip
+          RustonOS.zip
         </button>
         <small>
           Ссылка скачивается браузером. Если сайт запрещает CORS, появится
@@ -382,7 +382,7 @@ export default function PrismApp() {
         <div className="empty">
           {items.length
             ? "В этом фильтре пока пусто"
-            : "Загрузок пока нет. Вставьте ссылку на файл или нажмите «RusticOS.zip»."}
+            : "Загрузок пока нет. Вставьте ссылку на файл или нажмите «RustonOS.zip»."}
         </div>
       ) : (
         shown.map((it) => {

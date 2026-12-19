@@ -97,11 +97,11 @@ export default function App() {
     [docs, update] = saved<Doc[]>("rustic-docs", [
       {
         name: "Добро пожаловать.md",
-        text: "# RusticOS\nFast. Native. Intelligent.\n\nОткройте Rustic AI сочетанием Super + Space.\nЗаметки сохраняются в этом браузере.",
+        text: "# RustonOS\nFast. Native. Intelligent.\n\nОткройте Rustic AI сочетанием Super + Space.\nЗаметки сохраняются в этом браузере.",
       },
       {
         name: "main.rs",
-        text: 'fn main() {\n    println!("Hello, RusticOS!");\n}',
+        text: 'fn main() {\n    println!("Hello, RustonOS!");\n}',
       },
     ]);
   const [wins, setWins] = useState<Win[]>([
@@ -111,7 +111,7 @@ export default function App() {
     [panel, panelSet] = useState(""),
     [query, setQuery] = useState(""),
     [now, tick] = useState(new Date()),
-    [alerts, setAlerts] = useState(["RusticOS v0.1 · Рабочий стол готов"]),
+    [alerts, setAlerts] = useState(["RustonOS v0.1 · Рабочий стол готов"]),
     [toast, setToast] = useState("");
   const serial = useRef(1),
     timer = useRef(0);
@@ -140,8 +140,8 @@ export default function App() {
     panelSet("");
     if (id === "zip") {
       const link = document.createElement("a");
-      link.href = "./RusticOS.zip";
-      link.download = "RusticOS.zip";
+      link.href = "./RustonOS.zip";
+      link.download = "RustonOS.zip";
       link.click();
       return;
     }
@@ -254,7 +254,7 @@ export default function App() {
         <header onPointerDown={(e) => e.stopPropagation()}>
           <button className="brand" onClick={() => toggle("menu")}>
             <Crab />
-            RusticOS
+            RustonOS
           </button>
           <i />
           <button className="deskBtn" onClick={() => toggle("desk")}>

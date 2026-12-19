@@ -64,7 +64,7 @@ export type RyAppDetail = RyApp & {
 };
 export type RyCategory = { id: string; apps: number };
 
-/** Приложения из Rustyard, для которых в RusticOS есть встроенная веб-версия. */
+/** Приложения из Rustyard, для которых в RustonOS есть встроенная веб-версия. */
 export const RY_BUILTIN: Record<string, { logo: string }> = {
   argus: { logo: "./apps/argus-48.svg" },
   prism: { logo: "./apps/prism.png" },

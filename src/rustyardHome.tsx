@@ -141,7 +141,7 @@ export default function RustyardHome({
       <section className="ryhome-quick">
         <div className="ryhome-sechead">
           <h4>
-            Приложения из Rustyard, встроенные в RusticOS
+            Приложения из Rustyard, встроенные в RustonOS
             <span>веб-версии</span>
           </h4>
         </div>
