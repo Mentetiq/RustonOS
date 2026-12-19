@@ -2,6 +2,10 @@
 
 Первый alpha-образ дистрибутива RustonOS: загружается через GRUB (BIOS/MBR), стартует наше ядро `6.18.68-rustonos` и автоматически открывает **веб-оболочку RustonOS** (собранный `dist/` из корня репозитория) на весь экран — с тем самым внешним видом из HTML-прототипа: обои, верхняя панель, док, Rustic AI, Store × Rustyard и остальные приложения.
 
+![RustonOS alpha в QEMU: рабочий стол с Rustic AI](screenshot-alpha.png)
+
+Образ проверен загрузкой в QEMU (TCG, без KVM/WHPX): ядро `6.18.68-rustonos`, Xorg (fbdev), openbox и Chromium kiosk поднимаются автоматически, на экране 1280×800 открывается рабочий стол RustonOS с окном Rustic AI и доком. При программной эмуляции TCG путь до готового интерфейса занимает ~2,5–3,5 минуты; на реальном железе или с аппаратным ускорением существенно быстрее.
+
 ## Что внутри
 
 - **Ядро:** `kernel/out/bzImage` (Linux 6.18.68-rustonos; DRM bochs/virtio-gpu, framebuffer, VT, evdev, virtio-blk/net, ext4, systemd-минимум).
