@@ -12,6 +12,12 @@ import {
   CalendarDays,
   Search,
   Download,
+  Clapperboard,
+  Palette,
+  ClipboardList,
+  LockKeyhole,
+  Package,
+  Camera,
 } from "lucide-react";
 export const names = {
   files: "Rustic Files",
@@ -28,6 +34,12 @@ export const names = {
   monitor: "Rustic Monitor",
   gallery: "Rustic Gallery",
   calendar: "Календарь",
+  media: "Rustic Media",
+  paint: "Rustic Paint",
+  clipboard: "Clipboard",
+  vault: "Rustic Vault",
+  archive: "Archive",
+  screenshot: "Screenshot",
   search: "Поиск",
   zip: "Скачать ZIP",
 };
@@ -94,6 +106,12 @@ const designs = {
   monitor: [Activity, "#54dfa4,#066760"],
   gallery: [Image, "#ff9e7d,#bd3289"],
   calendar: [CalendarDays, "#fd928e,#e83232"],
+  media: [Clapperboard, "#ff9a6a,#e23d62"],
+  paint: [Palette, "#ff8fd4,#7a3fe0"],
+  clipboard: [ClipboardList, "#93c5fd,#3558d4"],
+  vault: [LockKeyhole, "#f5cb63,#a15c16"],
+  archive: [Package, "#c6a37a,#7a4e2a"],
+  screenshot: [Camera, "#b7f06b,#3f8a2a"],
   zip: [Download, "#7a9eff,#5758ed"],
   search: [Search, "#b0bcce,#353745"],
 } as const;

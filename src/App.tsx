@@ -20,6 +20,30 @@ import {
 } from "lucide-react";
 import { names, ids, Icon, Star, Crab, Folder, type Id } from "./icons";
 import { Content } from "./apps";
+import { rememberClip } from "./clip";
+const keywords: Partial<Record<Id, string>> = {
+  files: "файлы документы проводник",
+  browser: "браузер интернет сайт",
+  settings: "настройки параметры",
+  music: "музыка плеер аудио",
+  notes: "заметки блокнот",
+  terminal: "терминал консоль командная строка",
+  store: "магазин приложения",
+  ai: "ии ассистент помощник",
+  calculator: "калькулятор",
+  clock: "часы будильник таймер",
+  monitor: "монитор диспетчер задач производительность",
+  gallery: "галерея обои изображения фото",
+  calendar: "календарь",
+  media: "медиа видео плеер кино фильм",
+  paint: "рисование графика редактор холст",
+  clipboard: "буфер обмена история",
+  vault: "пароли хранилище сейф",
+  archive: "архив архивы zip распаковка",
+  screenshot: "скриншот снимок экрана запись",
+  search: "поиск найти",
+  zip: "скачать исходники проекта",
+};
 export function saved<T>(key: string, value: T) {
   const [v, set] = useState<T>(() => {
     try {
@@ -163,27 +187,30 @@ export default function App() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [desk]);
+  useEffect(() => {
+    function onCopy(e: ClipboardEvent) {
+      const el = document.activeElement as
+        | HTMLInputElement
+        | HTMLTextAreaElement
+        | null;
+      let text = "";
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) {
+        const type = (el as HTMLInputElement).type;
+        if (type !== "password" && typeof el.selectionStart === "number")
+          text = el.value.slice(el.selectionStart ?? 0, el.selectionEnd ?? 0);
+      }
+      if (!text) text = window.getSelection()?.toString() ?? "";
+      if (!text && e.clipboardData)
+        text = e.clipboardData.getData("text/plain");
+      if (text) rememberClip(text);
+    }
+    document.addEventListener("copy", onCopy);
+    return () => document.removeEventListener("copy", onCopy);
+  }, []);
   const drag = useRef({ x: 0, y: 0 });
   const match = (s: string) => s.toLowerCase().includes(query.toLowerCase());
   const results = ids.filter((id) =>
-    match(
-      names[id] +
-        " " +
-        id +
-        " " +
-        (
-          {
-            files: "файлы",
-            browser: "браузер",
-            settings: "настройки",
-            music: "музыка",
-            notes: "заметки",
-            terminal: "терминал",
-            store: "магазин",
-            ai: "ии",
-          } as Record<string, string>
-        )[id],
-    ),
+    match(names[id] + " " + id + " " + (keywords[id] ?? "")),
   );
   const found = docs.filter((d) => !d.trash && match(d.name + " " + d.text));
   const read = (d: Doc) =>

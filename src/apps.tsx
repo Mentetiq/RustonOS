@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import {
   FolderOpen,
   CodeXml,
@@ -20,9 +25,92 @@ import {
   Star as Bookmark,
   Check,
   ArrowUpRight,
+  Clapperboard,
+  Brush,
+  Eraser,
+  Undo2,
+  ClipboardPaste,
+  LockKeyhole,
+  LockOpen,
+  Eye,
+  EyeOff,
+  Copy,
+  Package,
+  Archive as ArchiveIcon,
+  Camera,
+  Video,
+  Circle,
+  Square,
+  KeyRound,
+  ShieldCheck,
 } from "lucide-react";
+import { unzipSync, zipSync } from "fflate";
 import { saved, useOS, type Doc } from "./App";
 import { names, ids, Star, Icon, type Id } from "./icons";
+import {
+  CLIP_EVENT,
+  clearClips,
+  readClips,
+  rememberClip,
+  uid,
+  writeClips,
+  type ClipItem,
+} from "./clip";
+
+const te = new TextEncoder();
+const td = new TextDecoder();
+const stamp = (t: number) =>
+  new Date(t).toLocaleString("ru", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+function fmtSize(b: number) {
+  return b < 1024
+    ? b + " Б"
+    : b < 1048576
+      ? (b / 1024).toFixed(1) + " КБ"
+      : (b / 1048576).toFixed(2) + " МБ";
+}
+function downloadBlob(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+function downloadBytes(
+  name: string,
+  bytes: Uint8Array,
+  type = "application/octet-stream",
+) {
+  downloadBlob(name, new Blob([new Uint8Array(bytes).buffer], { type }));
+}
+async function copyText(text: string) {
+  try {
+    if (!navigator.clipboard?.writeText) throw new Error("no clipboard api");
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      ta.remove();
+      return ok;
+    } catch {
+      return false;
+    }
+  }
+}
 const actions = [
   ["Организовать файлы", FolderOpen, "#ffb562", "files"],
   ["Написать код", CodeXml, "#aa9afe", "code"],
@@ -65,6 +153,17 @@ function AI() {
         монитор: "monitor",
         магазин: "store",
         галере: "gallery",
+        видео: "media",
+        кино: "media",
+        плеер: "media",
+        рис: "paint",
+        холст: "paint",
+        буфер: "clipboard",
+        парол: "vault",
+        сейф: "vault",
+        архив: "archive",
+        скрин: "screenshot",
+        запис: "screenshot",
       }).find(([k]) => q.includes(k))?.[1] as Id | undefined);
     if (/^(найди|поиск|найти)/.test(q)) {
       open("search", s.replace(/^\S+\s*(документ|файл)?\s*/i, ""));
@@ -691,6 +790,1108 @@ function Music() {
     </div>
   );
 }
+/* ───────────── Rustic Media ───────────── */
+function MediaPlayer() {
+  const { opt } = useOS();
+  const [list, setList] = useState<{ name: string; url: string }[]>([]);
+  const [cur, setCur] = useState(0);
+  const video = useRef<HTMLVideoElement>(null);
+  const urls = useRef<string[]>([]);
+  useEffect(
+    () => () => urls.current.forEach((u) => URL.revokeObjectURL(u)),
+    [],
+  );
+  useEffect(() => {
+    if (video.current) video.current.volume = opt.volume / 100;
+  }, [opt.volume, cur]);
+  const item = list[cur];
+  return (
+    <div className="box center media">
+      {item ? (
+        <>
+          <video
+            key={item.url}
+            ref={video}
+            src={item.url}
+            controls
+            autoPlay
+            onEnded={() =>
+              list.length > 1 && setCur((cur + 1) % list.length)
+            }
+          />
+          <div className="row w-full">
+            <button
+              disabled={list.length < 2}
+              onClick={() =>
+                setCur((cur - 1 + list.length) % list.length)
+              }
+            >
+              <ArrowLeft size={16} /> Пред.
+            </button>
+            <b className="media-name" title={item.name}>
+              {item.name}
+            </b>
+            <button
+              disabled={list.length < 2}
+              onClick={() => setCur((cur + 1) % list.length)}
+            >
+              След. <ArrowRight size={16} />
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <span
+            className="tile"
+            style={{ background: "linear-gradient(#ff9a6a,#e23d62)" }}
+          >
+            <Clapperboard size="62%" />
+          </span>
+          <h3>Видеоплеер</h3>
+          <p className="media-hint">
+            Выберите один или несколько видеофайлов — они останутся на этом
+            устройстве.
+          </p>
+        </>
+      )}
+      <label className="btnlike">
+        <Video size={17} />
+        {item ? "Добавить видео" : "Открыть видео"}
+        <input
+          className="filein"
+          type="file"
+          accept="video/*"
+          multiple
+          onChange={(e) => {
+            const files = Array.from(e.target.files || []);
+            e.target.value = "";
+            if (!files.length) return;
+            const next = files.map((f) => {
+              const url = URL.createObjectURL(f);
+              urls.current.push(url);
+              return { name: f.name, url };
+            });
+            if (!list.length) setCur(0);
+            setList((l) => [...l, ...next]);
+          }}
+        />
+      </label>
+      {list.length > 1 && (
+        <div className="media-list">
+          {list.map((f, i) => (
+            <button
+              key={f.url}
+              className={i === cur ? "selected" : ""}
+              onClick={() => setCur(i)}
+            >
+              {i === cur ? "▶ " : ""}
+              {f.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ───────────── Rustic Paint ───────────── */
+const paintPalette = [
+  "#ff7a45",
+  "#ffd43b",
+  "#51cf66",
+  "#4dabf7",
+  "#b197fc",
+  "#ff6b9d",
+  "#ffffff",
+  "#1f2430",
+];
+function Paint() {
+  const { notify } = useOS();
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drawing = useRef(false);
+  const last = useRef({ x: 0, y: 0 });
+  const history = useRef<ImageData[]>([]);
+  const [color, setColor] = useState("#ff7a45");
+  const [width, setWidth] = useState(8);
+  const [tool, setTool] = useState<"brush" | "eraser">("brush");
+  const [steps, setSteps] = useState(0);
+  useEffect(() => {
+    const c = canvas.current!;
+    const ctx = c.getContext("2d")!;
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, c.width, c.height);
+  }, []);
+  function pos(e: ReactPointerEvent<HTMLCanvasElement>) {
+    const c = canvas.current!;
+    const r = c.getBoundingClientRect();
+    return {
+      x: (e.clientX - r.left) * (c.width / r.width),
+      y: (e.clientY - r.top) * (c.height / r.height),
+    };
+  }
+  function snapshot() {
+    const c = canvas.current!;
+    const ctx = c.getContext("2d")!;
+    history.current.push(ctx.getImageData(0, 0, c.width, c.height));
+    if (history.current.length > 8) history.current.shift();
+    setSteps((n) => n + 1);
+  }
+  function down(e: ReactPointerEvent<HTMLCanvasElement>) {
+    if (e.button !== 0) return;
+    const c = canvas.current!;
+    const ctx = c.getContext("2d")!;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    snapshot();
+    drawing.current = true;
+    last.current = pos(e);
+    ctx.fillStyle = tool === "eraser" ? "#ffffff" : color;
+    ctx.beginPath();
+    ctx.arc(last.current.x, last.current.y, width / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  function move(e: ReactPointerEvent<HTMLCanvasElement>) {
+    if (!drawing.current) return;
+    const ctx = canvas.current!.getContext("2d")!;
+    const p = pos(e);
+    ctx.strokeStyle = tool === "eraser" ? "#ffffff" : color;
+    ctx.lineWidth = width;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(last.current.x, last.current.y);
+    ctx.lineTo(p.x, p.y);
+    ctx.stroke();
+    last.current = p;
+  }
+  function up() {
+    drawing.current = false;
+  }
+  function undo() {
+    const img = history.current.pop();
+    if (!img) return;
+    canvas.current!.getContext("2d")!.putImageData(img, 0, 0);
+    setSteps((n) => n - 1);
+  }
+  function clear() {
+    const c = canvas.current!;
+    const ctx = c.getContext("2d")!;
+    snapshot();
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, c.width, c.height);
+    notify("Холст очищен");
+  }
+  function save() {
+    canvas.current!.toBlob((b) => {
+      if (!b) return;
+      downloadBlob("rusticos-paint-" + Date.now() + ".png", b);
+      notify("Рисунок сохранён в PNG");
+    }, "image/png");
+  }
+  return (
+    <div className="box paint">
+      <div className="paint-bar">
+        <button
+          className={tool === "brush" ? "selected" : ""}
+          onClick={() => setTool("brush")}
+        >
+          <Brush size={16} /> Кисть
+        </button>
+        <button
+          className={tool === "eraser" ? "selected" : ""}
+          onClick={() => setTool("eraser")}
+        >
+          <Eraser size={16} /> Ластик
+        </button>
+        <input
+          type="color"
+          value={color}
+          title="Свой цвет"
+          aria-label="Свой цвет"
+          onChange={(e) => {
+            setColor(e.target.value);
+            setTool("brush");
+          }}
+        />
+        <div className="swatches">
+          {paintPalette.map((p) => (
+            <button
+              key={p}
+              style={{ background: p }}
+              title={p}
+              aria-label={"Цвет " + p}
+              onClick={() => {
+                setColor(p);
+                setTool("brush");
+              }}
+            />
+          ))}
+        </div>
+        <label className="paint-size" title="Толщина кисти">
+          <Circle size={Math.min(22, Math.max(8, width))} />
+          <input
+            type="range"
+            min={2}
+            max={40}
+            value={width}
+            onChange={(e) => setWidth(+e.target.value)}
+          />
+        </label>
+        <div className="grow" />
+        <button disabled={!steps} onClick={undo}>
+          <Undo2 size={16} /> Отменить
+        </button>
+        <button onClick={clear}>
+          <Trash2 size={16} /> Очистить
+        </button>
+        <button onClick={save}>
+          <Download size={16} /> PNG
+        </button>
+      </div>
+      <canvas
+        ref={canvas}
+        className="paint-canvas"
+        width={1000}
+        height={520}
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+      />
+    </div>
+  );
+}
+
+/* ───────────── Clipboard ───────────── */
+function ClipboardApp() {
+  const { notify } = useOS();
+  const [items, setItems] = useState<ClipItem[]>(readClips);
+  const [q, setQ] = useState("");
+  useEffect(() => {
+    const sync = () => setItems(readClips());
+    window.addEventListener(CLIP_EVENT, sync);
+    return () => window.removeEventListener(CLIP_EVENT, sync);
+  }, []);
+  const shown = items.filter((i) =>
+    i.text.toLowerCase().includes(q.toLowerCase()),
+  );
+  async function fromSystem() {
+    try {
+      if (!navigator.clipboard?.readText) throw new Error("no api");
+      const t = await navigator.clipboard.readText();
+      if (!t.trim()) return notify("Буфер обмена пуст");
+      rememberClip(t);
+      notify("Текст добавлен из буфера");
+    } catch {
+      notify("Браузер не дал прочитать буфер обмена");
+    }
+  }
+  async function copy(t: string) {
+    notify((await copyText(t)) ? "Скопировано в буфер" : "Не удалось скопировать");
+  }
+  return (
+    <div className="box clipapp">
+      <h2>Clipboard</h2>
+      <p className="sub">
+        Всё, что вы копируете внутри RusticOS, попадает в эту историю. Данные
+        хранятся только в этом браузере.
+      </p>
+      <div className="clip-tools">
+        <input
+          className="clip-search"
+          placeholder="Поиск по истории"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <button onClick={fromSystem}>
+          <ClipboardPaste size={16} /> Из буфера
+        </button>
+        <button
+          disabled={!items.length}
+          onClick={() => {
+            if (confirm("Очистить всю историю буфера обмена?")) {
+              clearClips();
+              notify("История очищена");
+            }
+          }}
+        >
+          <Trash2 size={16} /> Очистить
+        </button>
+      </div>
+      {shown.map((i) => (
+        <div className="clip" key={i.id}>
+          <div className="clip-head">
+            <span>
+              {stamp(i.at)} · {i.text.length} симв.
+            </span>
+            <span className="clip-actions">
+              <button title="Скопировать" onClick={() => copy(i.text)}>
+                <Copy size={15} />
+              </button>
+              <button
+                title="Удалить"
+                onClick={() =>
+                  writeClips(readClips().filter((x) => x.id !== i.id))
+                }
+              >
+                <Trash2 size={15} />
+              </button>
+            </span>
+          </div>
+          <p>{i.text}</p>
+        </div>
+      ))}
+      {!shown.length && (
+        <div className="empty">
+          {items.length
+            ? "Ничего не найдено"
+            : "История пуста. Скопируйте любой текст (Ctrl+C) или нажмите «Из буфера»."}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ───────────── Rustic Vault ───────────── */
+type VEntry = {
+  id: string;
+  service: string;
+  login: string;
+  password: string;
+  note: string;
+};
+type VaultBlob = { v: number; salt: string; iv: string; data: string };
+function b64(buf: ArrayBuffer | Uint8Array) {
+  const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+  let s = "";
+  for (let i = 0; i < u.length; i += 0x8000)
+    s += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function unb64(s: string): Uint8Array<ArrayBuffer> {
+  const bin = atob(s);
+  const u = new Uint8Array(new ArrayBuffer(bin.length));
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+}
+async function vaultKey(password: string, salt: Uint8Array<ArrayBuffer>) {
+  const base = await crypto.subtle.importKey(
+    "raw",
+    te.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveKey"],
+  );
+  return crypto.subtle.deriveKey(
+    { name: "PBKDF2", salt, iterations: 150000, hash: "SHA-256" },
+    base,
+    { name: "AES-GCM", length: 256 },
+    false,
+    ["encrypt", "decrypt"],
+  );
+}
+async function sealVault(
+  entries: VEntry[],
+  key: CryptoKey,
+  salt: string,
+): Promise<VaultBlob> {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt(
+    { name: "AES-GCM", iv },
+    key,
+    te.encode(JSON.stringify(entries)),
+  );
+  return { v: 1, salt, iv: b64(iv), data: b64(data) };
+}
+function genPassword(n = 18) {
+  const chars =
+    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%^&*-_=+";
+  const rnd = crypto.getRandomValues(new Uint32Array(n));
+  return Array.from(rnd, (r) => chars[r % chars.length]).join("");
+}
+function Vault() {
+  const { notify } = useOS();
+  const [blob, setBlob] = saved<VaultBlob | null>("rustic-vault", null);
+  const [key, setKey] = useState<CryptoKey | null>(null);
+  const [entries, setEntries] = useState<VEntry[]>([]);
+  const [pw, setPw] = useState("");
+  const [pw2, setPw2] = useState("");
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState<VEntry | null>(null);
+  const [show, setShow] = useState(false);
+  const hasCrypto = typeof crypto !== "undefined" && !!crypto.subtle;
+
+  async function commit(next: VEntry[]) {
+    if (!key || !blob) return;
+    setBusy(true);
+    try {
+      const nb = await sealVault(next, key, blob.salt);
+      setBlob(nb);
+      setEntries(next);
+    } catch {
+      notify("Не удалось сохранить хранилище");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function create() {
+    setErr("");
+    if (!hasCrypto)
+      return setErr("Шифрование доступно только на localhost или по HTTPS");
+    if (pw.length < 6) return setErr("Мастер-пароль — минимум 6 символов");
+    if (pw !== pw2) return setErr("Пароли не совпадают");
+    setBusy(true);
+    try {
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const k = await vaultKey(pw, salt);
+      const nb = await sealVault([], k, b64(salt));
+      setBlob(nb);
+      setKey(k);
+      setEntries([]);
+      setDraft({ id: "", service: "", login: "", password: "", note: "" });
+      setPw("");
+      setPw2("");
+      notify("Хранилище создано");
+    } catch {
+      setErr("Не удалось создать хранилище");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unlock() {
+    setErr("");
+    if (!blob) return;
+    if (!hasCrypto)
+      return setErr("Шифрование доступно только на localhost или по HTTPS");
+    if (!pw) return setErr("Введите мастер-пароль");
+    setBusy(true);
+    try {
+      const k = await vaultKey(pw, unb64(blob.salt));
+      const pt = await crypto.subtle.decrypt(
+        { name: "AES-GCM", iv: unb64(blob.iv) },
+        k,
+        unb64(blob.data),
+      );
+      const list = JSON.parse(td.decode(pt));
+      if (!Array.isArray(list)) throw new Error("bad vault");
+      setKey(k);
+      setEntries(list);
+      setDraft(null);
+      setPw("");
+      notify("Хранилище открыто");
+    } catch {
+      setErr("Неверный пароль");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function lock() {
+    setKey(null);
+    setEntries([]);
+    setDraft(null);
+    setShow(false);
+    setErr("");
+  }
+
+  if (!key) {
+    const createMode = !blob;
+    return (
+      <div className="box vault">
+        <form
+          className="vault-gate"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy) (createMode ? create() : unlock());
+          }}
+        >
+          <span
+            className="tile"
+            style={{ background: "linear-gradient(#f5cb63,#a15c16)" }}
+          >
+            <LockKeyhole size="62%" />
+          </span>
+          <h2>{createMode ? "Создайте хранилище" : "Rustic Vault заблокирован"}</h2>
+          <p>
+            {createMode
+              ? "Придумайте мастер-пароль. Он не сохраняется и не покидает это устройство — восстановить забытый пароль невозможно."
+              : "Введите мастер-пароль, чтобы расшифровать сохранённые пароли."}
+          </p>
+          <input
+            autoFocus
+            type="password"
+            placeholder="Мастер-пароль"
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+          />
+          {createMode && (
+            <input
+              type="password"
+              placeholder="Повторите пароль"
+              value={pw2}
+              onChange={(e) => setPw2(e.target.value)}
+            />
+          )}
+          {err && <span className="vault-err">{err}</span>}
+          <button className="vault-primary" disabled={busy} type="submit">
+            {busy ? "…" : createMode ? "Создать хранилище" : "Разблокировать"}
+          </button>
+          <small>
+            {createMode
+              ? "Записи шифруются в браузере (AES-256-GCM) и лежат в localStorage"
+              : "AES-256-GCM · PBKDF2-SHA256 · локально"}
+          </small>
+        </form>
+      </div>
+    );
+  }
+
+  return (
+    <div className="box vault">
+      <div className="vault-head">
+        <h2>Rustic Vault</h2>
+        <button
+          onClick={() => {
+            setDraft({ id: "", service: "", login: "", password: "", note: "" });
+            setShow(false);
+          }}
+        >
+          <Plus size={16} /> Новая запись
+        </button>
+        <button onClick={lock}>
+          <LockOpen size={16} /> Заблокировать
+        </button>
+      </div>
+      <div className="vault-grid">
+        <div className="vault-list">
+          {entries.map((e) => (
+            <button
+              key={e.id}
+              className={"vault-item" + (draft?.id === e.id ? " selected" : "")}
+              onClick={() => {
+                setDraft({ ...e });
+                setShow(false);
+              }}
+            >
+              <KeyRound size={17} />
+              <span>
+                <b>{e.service}</b>
+                <small>{e.login || "без логина"}</small>
+              </span>
+            </button>
+          ))}
+          {!entries.length && <div className="empty">Записей пока нет</div>}
+        </div>
+        {draft ? (
+          <div className="vault-form">
+            <label>
+              Сервис
+              <input
+                autoFocus
+                value={draft.service}
+                placeholder="Например, GitHub"
+                onChange={(e) =>
+                  setDraft({ ...draft, service: e.target.value })
+                }
+              />
+            </label>
+            <label>
+              Логин или e-mail
+              <input
+                value={draft.login}
+                onChange={(e) => setDraft({ ...draft, login: e.target.value })}
+              />
+            </label>
+            <label>
+              Пароль
+              <span className="vault-row">
+                <input
+                  type={show ? "text" : "password"}
+                  value={draft.password}
+                  onChange={(e) =>
+                    setDraft({ ...draft, password: e.target.value })
+                  }
+                />
+                <button
+                  type="button"
+                  title={show ? "Скрыть" : "Показать"}
+                  onClick={() => setShow(!show)}
+                >
+                  {show ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+                <button
+                  type="button"
+                  title="Сгенерировать пароль"
+                  onClick={() => {
+                    setDraft({ ...draft, password: genPassword() });
+                    setShow(true);
+                  }}
+                >
+                  <RotateCw size={16} />
+                </button>
+                <button
+                  type="button"
+                  title="Скопировать пароль"
+                  disabled={!draft.password}
+                  onClick={async () =>
+                    notify(
+                      (await copyText(draft.password))
+                        ? "Пароль скопирован"
+                        : "Не удалось скопировать",
+                    )
+                  }
+                >
+                  <Copy size={16} />
+                </button>
+              </span>
+            </label>
+            <label>
+              Заметка
+              <textarea
+                rows={2}
+                value={draft.note}
+                onChange={(e) => setDraft({ ...draft, note: e.target.value })}
+              />
+            </label>
+            <div className="vault-actions">
+              <button
+                className="vault-primary"
+                disabled={busy}
+                onClick={() => {
+                  if (!draft.service.trim())
+                    return notify("Укажите название сервиса");
+                  const e: VEntry = {
+                    ...draft,
+                    id: draft.id || uid(),
+                    service: draft.service.trim(),
+                  };
+                  commit(
+                    draft.id
+                      ? entries.map((x) => (x.id === e.id ? e : x))
+                      : [...entries, e],
+                  );
+                  setDraft(e);
+                  notify("Запись сохранена");
+                }}
+              >
+                Сохранить
+              </button>
+              <div className="grow" />
+              {draft.id && (
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (confirm("Удалить запись «" + draft.service + "»?")) {
+                      commit(entries.filter((x) => x.id !== draft.id));
+                      setDraft(null);
+                      notify("Запись удалена");
+                    }
+                  }}
+                >
+                  <Trash2 size={16} /> Удалить
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="empty vault-empty">
+            Выберите запись слева или создайте новую.
+          </div>
+        )}
+      </div>
+      <div className="vault-foot">
+        <ShieldCheck size={14} /> AES-256-GCM · PBKDF2-SHA256 · хранится только
+        в этом браузере
+      </div>
+    </div>
+  );
+}
+
+/* ───────────── Archive ───────────── */
+function ArchiveApp() {
+  const { notify } = useOS();
+  const [files, setFiles] = useState<File[]>([]);
+  const [entries, setEntries] = useState<
+    { name: string; size: number; data: Uint8Array }[]
+  >([]);
+  const [archiveName, setArchiveName] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function build() {
+    if (!files.length || busy) return;
+    setBusy(true);
+    try {
+      const tree: Record<string, Uint8Array> = {};
+      const used = new Set<string>();
+      for (const f of files) {
+        let name = f.name || "file";
+        let n = 2;
+        while (used.has(name)) {
+          const dot = f.name.lastIndexOf(".");
+          name =
+            dot > 0
+              ? f.name.slice(0, dot) + " (" + n + ")" + f.name.slice(dot)
+              : f.name + " (" + n + ")";
+          n++;
+        }
+        used.add(name);
+        tree[name] = new Uint8Array(await f.arrayBuffer());
+      }
+      const out = zipSync(tree, { level: 6 });
+      const base =
+        (files[0].name.replace(/\.[^.]+$/, "") || "archive") +
+        (files.length > 1 ? "-" + files.length + "-files" : "") +
+        ".zip";
+      downloadBytes(base, out, "application/zip");
+      notify("ZIP готов: " + base + " · " + fmtSize(out.length));
+      setFiles([]);
+    } catch {
+      notify("Не удалось собрать архив");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openZip(file?: File) {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const data = new Uint8Array(await file.arrayBuffer());
+      const un = unzipSync(data);
+      const list = Object.entries(un)
+        .filter(([name]) => !name.endsWith("/"))
+        .map(([name, bytes]) => ({
+          name,
+          size: bytes.length,
+          data: bytes as Uint8Array,
+        }));
+      setEntries(list);
+      setArchiveName(file.name);
+      notify("В архиве файлов: " + list.length);
+    } catch {
+      setEntries([]);
+      setArchiveName("");
+      notify("Не удалось открыть архив: файл повреждён или это не ZIP");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const total = entries.reduce((s, e) => s + e.size, 0);
+  return (
+    <div className="box archive">
+      <h2>Archive</h2>
+      <div className="arch-grid">
+        <div className="arch-card">
+          <h3>
+            <Package size={18} /> Создать ZIP
+          </h3>
+          <small>
+            Добавьте файлы и упакуйте их в один архив. Всё происходит локально.
+          </small>
+          <label className="btnlike">
+            <Plus size={16} /> Выбрать файлы
+            <input
+              className="filein"
+              type="file"
+              multiple
+              onChange={(e) => {
+                const f = Array.from(e.target.files || []);
+                e.target.value = "";
+                if (f.length) setFiles((v) => [...v, ...f]);
+              }}
+            />
+          </label>
+          {files.length > 0 && (
+            <div className="arch-files">
+              {files.map((f, i) => (
+                <div className="row" key={i}>
+                  <span>
+                    <FileText size={14} /> {f.name}
+                  </span>
+                  <span className="muted">
+                    {fmtSize(f.size)}{" "}
+                    <button
+                      title="Убрать"
+                      onClick={() =>
+                        setFiles(files.filter((_, j) => j !== i))
+                      }
+                    >
+                      <X size={13} />
+                    </button>
+                  </span>
+                </div>
+              ))}
+              <button
+                className="vault-primary"
+                disabled={busy}
+                onClick={build}
+              >
+                <ArchiveIcon size={16} />{" "}
+                {busy ? "Упаковка…" : "Собрать и скачать ZIP"}
+              </button>
+            </div>
+          )}
+        </div>
+        <div className="arch-card">
+          <h3>
+            <ArchiveIcon size={18} /> Открыть ZIP
+          </h3>
+          <small>
+            Посмотрите содержимое архива и скачайте нужные файлы.
+          </small>
+          <label className="btnlike">
+            <FolderOpen size={16} /> Открыть архив (.zip)
+            <input
+              className="filein"
+              type="file"
+              accept=".zip,application/zip"
+              onChange={(e) => {
+                openZip(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {archiveName && (
+            <small className="muted">
+              Открыт: {archiveName} · файлов: {entries.length} ·{" "}
+              {fmtSize(total)}
+            </small>
+          )}
+        </div>
+      </div>
+      {entries.length > 0 && (
+        <>
+          <div className="row">
+            <h3>Содержимое</h3>
+            <button
+              onClick={() => {
+                entries.forEach((e, i) =>
+                  setTimeout(
+                    () =>
+                      downloadBytes(e.name.split("/").pop() || "file", e.data),
+                    i * 180,
+                  ),
+                );
+                notify("Скачивание файлов…");
+              }}
+            >
+              <Download size={16} /> Скачать всё
+            </button>
+          </div>
+          {entries.map((e) => (
+            <div className="clip arch-entry" key={e.name}>
+              <div className="clip-head">
+                <span>{e.name}</span>
+                <span className="clip-actions">
+                  <span className="muted">{fmtSize(e.size)}</span>
+                  <button
+                    title="Скачать"
+                    onClick={() =>
+                      downloadBytes(e.name.split("/").pop() || "file", e.data)
+                    }
+                  >
+                    <Download size={15} />
+                  </button>
+                </span>
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ───────────── Screenshot ───────────── */
+function ScreenshotApp() {
+  const { notify } = useOS();
+  const [shot, setShot] = useState("");
+  const [clip, setClip] = useState("");
+  const [recording, setRecording] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const rec = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const tick = useRef(0);
+  const urls = useRef<string[]>([]);
+  useEffect(
+    () => () => {
+      clearInterval(tick.current);
+      if (rec.current && rec.current.state !== "inactive") {
+        rec.current.onstop = null;
+        rec.current.stop();
+      }
+      streamRef.current?.getTracks().forEach((t) => t.stop());
+      urls.current.forEach((u) => URL.revokeObjectURL(u));
+    },
+    [],
+  );
+  function keep(blob: Blob) {
+    const url = URL.createObjectURL(blob);
+    urls.current.push(url);
+    return url;
+  }
+  async function grab() {
+    if (busy || recording) return;
+    if (!navigator.mediaDevices?.getDisplayMedia)
+      return notify("Захват экрана не поддерживается этим браузером");
+    setBusy(true);
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+      });
+      try {
+        const v = document.createElement("video");
+        v.muted = true;
+        v.srcObject = s;
+        await v.play();
+        await new Promise((r) => setTimeout(r, 250));
+        if (!v.videoWidth) throw new Error("no frame");
+        const c = document.createElement("canvas");
+        c.width = v.videoWidth;
+        c.height = v.videoHeight;
+        c.getContext("2d")!.drawImage(v, 0, 0);
+        const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
+        if (!blob) throw new Error("no blob");
+        setShot(keep(blob));
+        notify("Снимок экрана готов");
+      } finally {
+        s.getTracks().forEach((t) => t.stop());
+      }
+    } catch (e) {
+      notify(
+        (e as DOMException)?.name === "NotAllowedError"
+          ? "Захват экрана отменён"
+          : "Не удалось сделать снимок экрана",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function startRec() {
+    if (busy || recording) return;
+    if (
+      !navigator.mediaDevices?.getDisplayMedia ||
+      typeof MediaRecorder === "undefined"
+    )
+      return notify("Запись экрана не поддерживается этим браузером");
+    try {
+      const s = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+      });
+      const mime =
+        ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find(
+          (m) => MediaRecorder.isTypeSupported(m),
+        ) || "";
+      const r = new MediaRecorder(s, mime ? { mimeType: mime } : undefined);
+      const chunks: Blob[] = [];
+      r.ondataavailable = (e) => {
+        if (e.data.size) chunks.push(e.data);
+      };
+      r.onstop = () => {
+        clearInterval(tick.current);
+        s.getTracks().forEach((t) => t.stop());
+        streamRef.current = null;
+        rec.current = null;
+        setRecording(false);
+        if (chunks.length) {
+          setClip(keep(new Blob(chunks, { type: r.mimeType || "video/webm" })));
+          notify("Запись экрана готова");
+        }
+      };
+      s.getVideoTracks()[0]?.addEventListener("ended", () => {
+        if (r.state !== "inactive") r.stop();
+      });
+      rec.current = r;
+      streamRef.current = s;
+      r.start(1000);
+      setElapsed(0);
+      setRecording(true);
+      clearInterval(tick.current);
+      tick.current = window.setInterval(() => setElapsed((v) => v + 1), 1000);
+      notify("Идёт запись экрана");
+    } catch (e) {
+      notify(
+        (e as DOMException)?.name === "NotAllowedError"
+          ? "Запись экрана отменена"
+          : "Не удалось начать запись",
+      );
+    }
+  }
+  function stopRec() {
+    const r = rec.current;
+    if (r && r.state !== "inactive") r.stop();
+  }
+  const mmss = (s: number) =>
+    String(Math.floor(s / 60)).padStart(2, "0") +
+    ":" +
+    String(s % 60).padStart(2, "0");
+  const saveUrl = (url: string, ext: string) => {
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "rusticos-" + (ext === "png" ? "screenshot-" : "recording-") + Date.now() + "." + ext;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    notify("Файл сохранён");
+  };
+  return (
+    <div className="box shot">
+      <h2>Screenshot</h2>
+      <p className="sub">
+        Снимки и запись экрана делаются средствами браузера: RusticOS попросит
+        выбрать окно, вкладку или весь экран. Данные никуда не отправляются.
+      </p>
+      <div className="shot-actions">
+        <button className="shot-btn" disabled={busy || recording} onClick={grab}>
+          <Camera size={18} /> {busy ? "Захват…" : "Снимок экрана"}
+        </button>
+        {recording ? (
+          <button className="shot-btn rec" onClick={stopRec}>
+            <Square size={15} fill="currentColor" /> Остановить · {mmss(elapsed)}
+          </button>
+        ) : (
+          <button className="shot-btn" disabled={busy} onClick={startRec}>
+            <Video size={18} /> Записать экран
+          </button>
+        )}
+      </div>
+      {recording && (
+        <div className="shot-live">
+          <i className="rec-dot" /> Идёт запись экрана · {mmss(elapsed)}
+        </div>
+      )}
+      {shot && (
+        <div className="shot-preview">
+          <img src={shot} alt="Снимок экрана" />
+          <div className="row">
+            <span className="muted">Снимок экрана</span>
+            <button onClick={() => saveUrl(shot, "png")}>
+              <Download size={16} /> Скачать PNG
+            </button>
+          </div>
+        </div>
+      )}
+      {clip && (
+        <div className="shot-preview">
+          <video src={clip} controls />
+          <div className="row">
+            <span className="muted">Запись экрана (WebM)</span>
+            <button onClick={() => saveUrl(clip, "webm")}>
+              <Download size={16} /> Скачать WebM
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Content({ id, arg }: { id: Id; arg?: string }) {
   const { opt, change, run, close, now, open } = useOS(),
     [model, set] = useState(localStorage.model || ""),
@@ -713,6 +1914,18 @@ export function Content({ id, arg }: { id: Id; arg?: string }) {
       return <Calendar />;
     case "music":
       return <Music />;
+    case "media":
+      return <MediaPlayer />;
+    case "paint":
+      return <Paint />;
+    case "clipboard":
+      return <ClipboardApp />;
+    case "vault":
+      return <Vault />;
+    case "archive":
+      return <ArchiveApp />;
+    case "screenshot":
+      return <ScreenshotApp />;
     case "settings":
       return (
         <div className="box">
