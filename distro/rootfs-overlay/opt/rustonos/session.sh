@@ -24,22 +24,30 @@ echo "web server check: i=$i"
 
 export HOME=/home/ruston
 mkdir -p "$HOME/.config/chromium"
-echo "launching chromium"
-exec chromium \
-  --no-sandbox \
-  --disable-gpu \
-  --disable-dev-shm-usage \
-  --no-first-run \
-  --no-default-browser-check \
-  --disable-infobars \
-  --disable-session-crashed-bubble \
-  --hide-crash-restore-bubble \
-  --disable-translate \
-  --disable-features=Translate,TranslateUI \
-  --autoplay-policy=no-user-gesture-required \
-  --password-store=basic \
-  --mute-audio \
-  --check-for-update-interval=31536000 \
-  --user-data-dir="$HOME/.config/chromium" \
-  --kiosk \
-  --app=http://127.0.0.1:8080/
+
+# Если Chromium завершится, перезапускаем его в этой же X-сессии.
+while true; do
+  echo "launching chromium $(date -u +%FT%TZ)"
+  chromium \
+    --no-sandbox \
+    --disable-gpu \
+    --disable-dev-shm-usage \
+    --disable-crash-reporter \
+    --disable-breakpad \
+    --no-first-run \
+    --no-default-browser-check \
+    --disable-infobars \
+    --disable-session-crashed-bubble \
+    --hide-crash-restore-bubble \
+    --disable-translate \
+    --disable-features=Translate,TranslateUI \
+    --autoplay-policy=no-user-gesture-required \
+    --password-store=basic \
+    --mute-audio \
+    --check-for-update-interval=31536000 \
+    --user-data-dir="$HOME/.config/chromium" \
+    --kiosk \
+    --app=http://127.0.0.1:8080/
+  echo "chromium exited rc=$? $(date -u +%FT%TZ)"
+  sleep 2
+done
