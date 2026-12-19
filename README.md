@@ -14,6 +14,17 @@
 - Initramfs: статический `/init` (`kernel/init/init.c`) монтирует `/proc`, `/sys`, `/dev`, печатает сведения о ядре и выключает машину.
 - Сборка: `bash kernel/build.sh` в Linux/WSL или workflow **Kernel** в GitHub Actions. Артефакты: `bzImage`, `initramfs.cpio.gz`, `config`, `System.map`, `SHA256SUMS`, `BUILD-INFO` (в `kernel/out/`, не коммитятся).
 
+## Дистрибутив (alpha)
+
+Первый загрузочный образ RustonOS — `distro/` (подробности в [`distro/README.md`](distro/README.md)):
+
+- собирается workflow **Distro** в GitHub Actions (артефакт `rustonos-distro`: `rustonos-alpha.qcow2`, `SHA256SUMS`, `BUILD-INFO`, ~420 МБ);
+- внутри: наше ядро `6.18.68-rustonos`, Debian 12 bookworm (minbase), systemd, Xorg (fbdev), openbox и Chromium в kiosk-режиме с собранной веб-оболочкой `/opt/rustonos`;
+- автологин `ruston` на tty1 → `startx` → Chromium открывает `http://127.0.0.1:8080/` на весь экран: обои, верхняя панель, док, Rustic AI и остальные приложения — тот самый внешний вид из HTML-прототипа;
+- запуск в QEMU: `qemu-system-x86_64 -m 3072 -smp 2 -vga std -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio -netdev user,id=n0 -device virtio-net-pci,netdev=n0`.
+
+Ограничения alpha: только BIOS/MBR и QEMU-железо (virtio-blk/net, VGA std, PS/2), установщика и UEFI пока нет.
+
 ## Запуск веб-прототипа
 
 Нужны Node.js 22.12+ и npm. Из корня распакованного проекта выполните `npm ci`, затем `npm run dev`. Откройте адрес из консоли. Для проверки типов — `npx tsc --noEmit`. Для релизной сборки — `npm run build`, для просмотра — `npm run preview`. Раздавайте всю папку dist по HTTP, включая обои и папку `apps/` с логотипами.

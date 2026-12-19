@@ -6,7 +6,7 @@
 
 - **Ядро:** `kernel/out/bzImage` (Linux 6.18.68-rustonos; DRM bochs/virtio-gpu, framebuffer, VT, evdev, virtio-blk/net, ext4, systemd-минимум).
 - **База:** Debian 12 bookworm (`minbase`), systemd, systemd-networkd (DHCP в QEMU user-net).
-- **Графика:** Xorg (modesetting/bochs DRM, fallback fbdev/vesa), openbox, Chromium в режиме kiosk.
+- **Графика:** Xorg (драйвер `fbdev` через `/dev/fb0` от bochs-drm: modesetting+glamor в QEMU/TCG падал на инициализации), openbox, Chromium в режиме kiosk (UI на русском, перевод выключен политикой `/etc/chromium/policies/managed/00-rustonos.json`).
 - **Оболочка:** `/opt/rustonos` (веб-сборка) раздаётся локальным `python3 -m http.server` на `127.0.0.1:8080` (systemd unit `rustonos-web.service`); Chromium открывает `http://127.0.0.1:8080/` в kiosk-режиме.
 - **Автозапуск:** автологин `ruston` на `tty1` → `startx /opt/rustonos/session.sh`; для отладки — автологин `root` на `ttyS0` (serial).
 - **Загрузчик:** GRUB (i386-pc) в MBR; раздел 1 (ext4, метка `rustonos-root`) — корень; `root=/dev/vda1` (virtio-blk).

@@ -45,6 +45,7 @@ while true; do
     --password-store=basic \
     --mute-audio \
     --check-for-update-interval=31536000 \
+    --lang=ru \
     --user-data-dir="$HOME/.config/chromium" \
     --kiosk \
     --app=http://127.0.0.1:8080/
