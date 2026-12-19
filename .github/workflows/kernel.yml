@@ -1,0 +1,57 @@
+name: Kernel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "kernel/**"
+      - ".github/workflows/kernel.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Linux kernel + initramfs (x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential bc bison flex libssl-dev libelf-dev \
+            cpio xz-utils ca-certificates curl
+
+      - name: Cache kernel tarball
+        uses: actions/cache@v4
+        with:
+          path: kernel/.work/dl
+          key: linux-tarball-${{ hashFiles('kernel/version') }}
+
+      - name: Build kernel and initramfs
+        run: bash kernel/build.sh
+
+      - name: Upload kernel artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: rustonos-kernel
+          path: kernel/out/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Job summary
+        run: |
+          {
+            echo "### RustonOS kernel build"
+            echo
+            echo '```'
+            cat kernel/out/BUILD-INFO
+            echo
+            cat kernel/out/SHA256SUMS
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

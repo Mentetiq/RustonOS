@@ -3,3 +3,8 @@ dist/
 public/RusticOS.zip
 *.log
 .DS_Store
+
+# Артефакты сборки ядра
+kernel/.work/
+kernel/out/
+kernel/init/init
