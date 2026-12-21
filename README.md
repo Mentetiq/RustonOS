@@ -29,7 +29,21 @@
 
 Нужны Node.js 22.12+ и npm. Из корня распакованного проекта выполните `npm ci`, затем `npm run dev`. Откройте адрес из консоли. Для проверки типов — `npx tsc --noEmit`. Для релизной сборки — `npm run build`, для просмотра — `npm run preview`. Раздавайте всю папку dist по HTTP, включая обои и папку `apps/` с логотипами.
 
+## Первый запуск (Welcome) и языки
+
+При первом открытии RustonOS показывает полноэкранный мастер настройки: **язык → приложения → тема → готово**. Он живёт в `src/onboarding/` и применяет выбор черновиком ко всей оболочке (включая живое превью рабочего стола), но записывает его в `localStorage` только после кнопки «Войти в RustonOS».
+
+- **Языки (11):** Русский, English, Deutsch, Français, Español, Português (Brasil), Polski, Türkçe, 简体中文, 日本語 и العربية (RTL). Каталог языков — `src/i18n/locales.ts`, словари — `src/i18n/messages/`.
+- **Приложения:** «Минимум» (8), «Комфорт» (15, по умолчанию) и «Всё» (23), плюс ручная настройка. Files, Browser, Store и Settings закреплены. Выбор хранится в `rustic-options.installed` и фильтрует меню, поиск, док и команды ассистента; в веб-прототипе это набор доступных встроенных приложений, а не установка системных пакетов.
+- **Тема:** тёмная или светлая, применяется сразу и переключает фон, панель и превью.
+- **Настройки:** в Rustic Settings есть выбор языка, блок «Набор приложений» с кнопками «Изменить набор» и «Пройти приветствие заново». Повторный запуск можно отменить (Esc) — тогда черновик не сохраняется. Для разработки: `/?welcome=1`.
+- **Хранение:** `rustic-options` содержит `locale`, `installed`, `light`, `onboarded`, `hue`, `motion`, `size`, `volume`, `brightness`. Старые сохранения нормализуются в `src/settings.ts`.
+- **Локализация:** оболочка, мастер, каталог приложений и все встроенные приложения переведены на все 11 языков (540 строк на локаль). Приветствие, оболочка и часто используемые экраны переведены вручную; длинный хвост подписей внутри приложений — машинный перевод с защитой брендов и плейсхолдеров, перед публичным релизом желательна вычитка носителями. Строгая проверка полноты и плейсхолдеров — `npm run check:i18n -- --strict`.
+- **RTL:** арабский переключает `dir="rtl"` у `<html>`; мастер, оболочка и основные окна используют логические CSS-свойства. В дистрибутив добавлены шрифты `fonts-noto-core` и `fonts-noto-cjk` для арабского, китайского и японского.
+
 ## Приложения
+
+Полный каталог с выбранными основами, лицензиями и статусами — в [`APPS.md`](APPS.md).
 
 - Files, Notes, Code, Browser, Terminal, AI, Store, Settings, Monitor, Gallery, Music, Calculator, Calendar и Clock — базовая оболочка и приложения первой версии.
 - Rustic Media — локальный видеоплеер с плейлистом и автопереходом.
@@ -56,7 +70,7 @@ RustonOS интегрирован с [Rustyard](https://rustyard.store) — от
 
 - Нажмите на краба или сетку в доке, чтобы открыть приложения. Ctrl+K — поиск. Super+Space, Alt+Space или Ctrl+Space — ассистент, если сочетание не перехвачено системой.
 - Двойной щелчок по заголовку разворачивает окно. Значок активного приложения в доке сворачивает и восстанавливает его. Три рабочих стола выбираются в верхней строке. Повторный запуск приложения переносит существующее окно на текущий стол.
-- Контекстное меню рабочего стола: полный экран, настройки и ZIP. Архив не содержит сам себя. Для обновления ссылки на скачивание соберите архив из корня до запуска сборки (без артефактов `kernel/out`, `kernel/.work`, `distro/out`, `distro/.work`): `zip -r public/RustonOS.zip .gitattributes .gitignore README.md index.html package*.json tsconfig.json vite.config.ts src public/sunset.jpg public/apps kernel/README.md kernel/build.sh kernel/version kernel/configs kernel/init distro/README.md distro/build.sh distro/rootfs-overlay distro/screenshot-alpha.png .github`.
+- Контекстное меню рабочего стола: полный экран, настройки и ZIP. Архив не содержит сам себя. Для обновления ссылки на скачивание соберите архив из корня до запуска сборки (без артефактов `kernel/out`, `kernel/.work`, `distro/out`, `distro/.work`): `zip -r public/RustonOS.zip .gitattributes .gitignore README.md APPS.md index.html package*.json tsconfig.json vite.config.ts src public/sunset.jpg public/apps kernel/README.md kernel/build.sh kernel/version kernel/configs kernel/init distro/README.md distro/build.sh distro/rootfs-overlay distro/screenshot-alpha.png distro/run-vm.ps1 distro/run-vm.cmd .github`.
 - Команды ассистента: «открой терминал», «найди main», «проверь систему», «светлая тема». Голосовой ввод зависит от браузера, может использовать сетевую службу и требует разрешения.
 - Для диалога запустите локальную Ollama с загруженной моделью. Укажите точное имя модели в Rustic Settings. Браузеру нужен доступ к http://localhost:11434/api/chat с адреса веб-приложения. В этом режиме при запросе к модели отправляется текущая история переписки. При отключении модели очистите поле. Модель не исполняет команды и не получает доступ к файлам.
 
@@ -77,6 +91,11 @@ RustonOS интегрирован с [Rustyard](https://rustyard.store) — от
 - src/utils/browser.ts — скачивание файлов, копирование в буфер и форматирование размера.
 - src/icons.tsx — иконки и реестр приложений.
 - src/index.css — темы и адаптивные стили.
+- src/onboarding/Welcome.tsx и src/onboarding/welcome.css — мастер первого запуска, живое превью и анимации.
+- src/i18n/ — 11 языков, провайдер, `Intl`-форматирование; src/i18n/messages/ — словари (ru — исходные строки и триггеры команд, en — полный fallback, остальные — ручное ядро `*-apps.ts` + машинно-переведённый хвост).
+- src/appCatalog.ts — каталог приложений, пресеты и категории для мастера и настроек.
+- src/settings.ts — схема `rustic-options` и нормализация сохранённых настроек.
+- scripts/check-i18n.mjs — проверка словарей (`npm run check:i18n`).
 - public/sunset.jpg — обои.
 - public/apps/ — логотипы Rustyard, Argus, Prism и rustyfiles.
 
