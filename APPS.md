@@ -1,81 +1,70 @@
-# RustonOS — приложения и выбор при первом запуске
+# RustonOS — приложения (по ссылкам из обсуждения)
 
-Черновик от 21.12.2026.
+Черновик от 21.12.2026. Все ссылки, которые дал пользователь, — это приложения-кандидаты/выбор, а не «кандидаты на потом». Приложения с GitHub сохраняют свои имена; свои системные компоненты называем сами.
 
-## Принцип
+**Принцип запуска:** ничего заранее не предустанавливаем. В образе — система (ядро, оболочка, Welcome, Settings, Store, сервисы). Welcome при первом запуске предлагает выбрать приложения и альтернативы; выбранное ставится из Rustyard / Flatpak / наших пакетов.
 
-- **Ничего заранее не предустанавливаем.** В образе — только система: ядро, оболочка, Welcome, Settings, Store, базовые сервисы.
-- **Welcome спрашивает, чем пользуется человек.** Для каждой задачи предлагается несколько вариантов на выбор (например, редактор кода — RSCode, Zed или Lapce; Paint — rusty-painter или Pixelorama), чтобы потом не удалять ненужное из системы.
-- **Приложения с GitHub сохраняют свои имена** — rustyfiles, WezTerm, Firefox, Qwark, Theta, RSCode, Zed, Lapce, clipcat, apexshot, kalker и т. д. Мы их не переименовываем.
-- **Свои системные компоненты** RustonOS (Store, Settings, Welcome, Clock, Monitor, оболочка и т. д.) называем сами; рабочие названия в этом файле — не финальные.
-- Установка выбранного идёт из Rustyard / Flatpak / наших пакетов; позже всё доступно в Store.
+## 1. Основной список (нумерованный блок из обсуждения)
 
-## Слоты и варианты (выбор в Welcome)
+| № | Слот | Приложение / варианты | Ссылки | Заметка |
+|---|---|---|---|---|
+| 1 | Файлы и изображения | **rustyfiles** | `gelenmedya/rustyfiles` (MIT) | Вкладки, две панели, архивы как папки, превью; картинки — здесь же, отдельная Gallery не нужна |
+| 2 | Терминал | **WezTerm** (+ `crossterm` для наших CLI/TUI, **PowerShell** — опциональный shell) | `wezterm/wezterm` (MIT), `crossterm-rs/crossterm` (MIT), `PowerShell/PowerShell` (MIT) | |
+| 3 | Браузер | **Firefox** | Firefox (MPL-2.0) | Отдельное приложение/окно |
+| 4 | ИИ-ассистент | **Qwark** | `Mentetiq/qwark` (своё, в разработке, MIT) | Локальный компаньон |
+| 5 | Редактор кода | **Zed**, **RSCode** | `zed-industries/zed` (GPL-3.0), `rustyard.store/apps/rscode/` → `rokartur/rscode` (Apache-2.0) | Варианты на выбор |
+| 6 | Редактор кода | **Lapce** | `lapce/lapce` (Apache-2.0) | Третий вариант редактора (не Notes) |
+| 7 | Магазин | **Store на Rustyard** | `rustyardorg/rustyard` (MIT) | Каталог, установка, обновления; MCP + REST API |
+| 8 | Настройки | свои | — (делаешь) | Тема, экран, звук, сеть, питание, пользователи |
+| 9 | Монитор | свой Monitor (идеи **Argus**) | `Ray-lea/Argus` (AGPL-3.0, Windows-only) | Argus на Linux не запускается — берём идеи |
+| 10-11 | Медиа (видео + музыка) | **Ruffle**, **music-cli**; при нехватке — свой медиаплеер | `ruffle-rs/ruffle` (MIT/Apache-2.0), `noobsera13-hash/music-cli` (MIT) | Ruffle — Flash/SWF; music-cli — аудио; видео — mpv/GStreamer или свой плеер |
+| 12 | Paint | **rusty-painter**, **Pixelorama** | `Vectra777/rusty-painter` (GPL-3.0), `Orama-Interactive/Pixelorama` (MIT, Godot/GDScript) | Варианты на выбор |
+| 13 | Пароли | **Vaultwarden** + свой клиент | `dani-garcia/vaultwarden` (AGPL-3.0) | Vaultwarden — сервер синхронизации; клиент на Rust (Argon2id + AES-256-GCM) |
+| 14 | Буфер обмена | **clipcat** | `xrelkd/clipcat` (GPL-3.0) | |
+| 15 | Скриншоты и запись | **apexshot** + **blue-recorder** | `apex-shot/apexshot` (GPL-3.0), `xlmnxp/blue-recorder` (GPL-3.0) | Снимки, запись, аннотации, OCR, QR |
+| 16 | Архивы | **Archive** на движке **tokimo** | `tokimo-lab/tokimo-package-universal-archiver` (MIT) | zip/tar/7z/rar/gz/bz2/xz/zst |
+| 17 | Поиск и лаунчер | **skim** + **rofi** | `skim-rs/skim` (MIT), `davatorium/rofi` (MIT) | Поиск/переключатель/лаунчер + свой индекс |
+| 18 | Календарь и iCloud | **Skykeep** | `YashwanthKamireddi/Skykeep` (GPL-3.0) | Apple Notes, Reminders, Calendar, Contacts, iCloud Drive, Photos |
+| 19 | Часы | свои | — (делаешь) | Часы, таймер, секундомер, будильник |
+| 20 | Калькулятор | **kalker** | `PaddiM8/kalker` (MIT) | Научный синтаксис, комплексные, единицы |
 
-| Задача | Варианты | Комментарий |
-|---|---|---|
-| **Файлы и просмотр изображений** | `gelenmedya/rustyfiles` (MIT) | Отдельная Gallery не нужна: картинки открываются в rustyfiles |
-| **Терминал** | `wezterm/wezterm` (MIT), `crossterm-rs/crossterm` (MIT) для наших CLI; `PowerShell/PowerShell` (MIT) — опционально | |
-| **Браузер** | Firefox (MPL-2.0) | Отдельное приложение/окно |
-| **ИИ-ассистент** | `Mentetiq/qwark` (свой, MIT); `Mentetiq/theta` (свой, MIT) для кода | `openai/codex` — референс |
-| **Редактор кода** | `rokartur/rscode` RSCode (Apache-2.0), `zed-industries/zed` Zed (GPL-3.0), `lapce/lapce` Lapce (Apache-2.0) + Theta | На выбор в Welcome; RSCode — рекомендуемый |
-| **Заметки** | свой Markdown-редактор; `YashwanthKamireddi/Skykeep` (GPL-3.0) — мост к iCloud Notes | |
-| **Магазин** | Store на `rustyardorg/rustyard` (MIT) — системный | Rustyard, Flatpak, наши пакеты |
-| **Настройки** | свои — системные | Тема, экран, звук, сеть, питание, пользователи |
-| **Монитор** | свой Monitor; идеи `Ray-lea/Argus` (AGPL-3.0, только Windows) | Argus не запускаем, берём идеи |
-| **Медиа (аудио + видео)** | `noobsera13-hash/music-cli` (MIT), `ruffle-rs/ruffle` (MIT/Apache-2.0, Flash/SWF); при необходимости — свой медиаплеер | Загрузки: `FortoGraphy/prism-download-manager` (MIT), `pablostanley/yoinks` (MIT) |
-| **Paint** | `Vectra777/rusty-painter` (GPL-3.0); `Orama-Interactive/Pixelorama` (MIT, Godot/GDScript) | На выбор в Welcome |
-| **Пароли** | свой Rust-клиент (Argon2id + AES-256-GCM) + опционально `dani-garcia/vaultwarden` (AGPL-3.0) | Vaultwarden — сервер синхронизации, не клиент |
-| **Буфер обмена** | `xrelkd/clipcat` (GPL-3.0) | |
-| **Скриншоты и запись** | `apex-shot/apexshot` (GPL-3.0), `xlmnxp/blue-recorder` (GPL-3.0) | Снимки, запись, аннотации, OCR, QR |
-| **Архивы** | `tokimo-lab/tokimo-package-universal-archiver` (MIT) как движок → приложение Archive | zip/tar/7z/rar/gz/bz2/xz/zst |
-| **Поиск** | `skim-rs/skim` (MIT) + свой индекс; `davatorium/rofi` (MIT) — идея лаунчера | tantivy + inotify + семантика AI |
-| **Календарь** | свой календарь + `YashwanthKamireddi/Skykeep` (GPL-3.0) для iCloud | Skykeep — iCloud Notes/Reminders/Calendar/Contacts/Drive/Photos |
-| **Часы** | свой Clock (в разработке) | Часы, таймер, секундомер, будильник |
-| **Калькулятор** | `PaddiM8/kalker` (MIT) | Движок: научный синтаксис, комплексные, единицы |
+## 2. Дополнительные приложения из того же сообщения
 
-## Дополнения — тоже только через выбор
+| № | Приложение | Ссылки / основа | Заметка |
+|---|---|---|---|
+| 21 | **Recorder** (диктофон) | своё на Tauri + Rust (`@rust-qua`); `kumarUjjawal/libmic-rs` | У libmic-rs нет лицензии → только референс; пишем на `cpal` + `hound`/`symphonia` |
+| 22 | **Update** (обновления) | `jaemk/self_update` (MIT), `mgrachev/update-informer` (MIT), `pop-os/upgrade` (GPL-3.0) | Обновления системы и приложений |
+| 23 | **File Converter** | `BrunoCostaPrado/File-Converter` | У репозитория нет лицензии → своя реализация |
+| 24 | **Snapshots / Recovery** | `Edu4rdSHL/rusnapshot` (MIT), `linuxmint/timeshift`, `pop-os/systemd-boot-conf` (MIT), `PlasticRocket/atomic-rollback` | Точки восстановления, откат системы |
+| 25 | **Disks** | `smartmontools/smartmontools` (GPL-2.0), `FyraLabs/lsblk-rs` (MIT), `cholcombe973/blkid` (MIT) | Диски, разделы, SMART |
+| 26 | **Nix** | `NixOS/nix` (LGPL-2.1) | Воспроизводимая сборка/пакеты — отдельный слой, не GUI-приложение |
+| 27 | **Logs / трассировка** | `tokio-rs/tracing`, `tracing-subscriber` (json, env-filter), `EmbarkStudios/tracing-logfmt` (Apache-2.0) | Стандарт логирования всех наших Rust-крейтов (+ журнал системы) |
+| 28 | **AI-агенты для кода** | `Mentetiq/theta` (своё, ещё делаю, MIT), `openai/codex` (Apache-2.0), `anomalyco/opencode-rune` (MIT, архив) | Theta — основной, Codex/Rune — референсы; встраиваются в Code/AI |
+| 29 | **RustonTun** (VPN/прокси/туннель) | `Mentetiq/rustontun` (своё, делаю, MIT), `joaoh82/rustunnel` (AGPL-3.0), `clash-verge-rev/clash-verge-rev` (GPL-3.0) | RustonTun — основной, Clash Verge Rev — вариант/референс, rustunnel — серверная сторона |
+| 30 | **Prism** (загрузки) | `FortoGraphy/prism-download-manager` (MIT) | Менеджер загрузок |
+| 31 | **yoinks** | `pablostanley/yoinks` (MIT) | Загрузка видео из терминала/в Media |
+| 32 | **ArtCraft suite** | `storytold/artcraft`, `storytold/fontcraft` (Apache-2.0) + `getartcraft.com/apps/*` | 17 приложений + FontCraft (список ниже); доступны в Welcome/Store, без предустановки |
+| 33 | **Typst** | `typst/typst` (Apache-2.0) | Документы и вёрстка (PDF) |
+| 34 | **Welcome** | своё (делаю) | Первый запуск и выбор приложений |
+| 35 | **Rustic Backup** | `rustic-rs/rustic` (Apache-2.0) | Шифрованные дедуплицированные бэкапы |
+| 36 | **Remote Desktop** | `rustdesk/rustdesk` (AGPL-3.0) | Удалённый доступ |
+| 37 | **Accessibility** | `odilia-app/odilia` (MIT, экранный диктор), `infinityabundance/ferrokey` (Apache-2.0, экранная клавиатура) | Доступность |
 
-| Приложение | Основа / ссылки | Статус |
-|---|---|---|
-| **Recorder** (диктофон) | свой на Tauri + Rust: `cpal` + `hound`/`symphonia`; `kumarUjjawal/libmic-rs` — без лицензии, только идеи | в планах |
-| **Rustic Docs** | `typst/typst` (Apache-2.0) | в планах |
-| **File Converter** | своя реализация; `BrunoCostaPrado/File-Converter` — без лицензии, код не берём | кандидат |
-| **RustonTun** (VPN/прокси) | `Mentetiq/rustontun` (свой, MIT); `joaoh82/rustunnel` (AGPL-3.0) не линковать; `clash-verge-rev` — референс | в разработке |
-| **Rustic Update** | `jaemk/self_update`, `mgrachev/update-informer` (MIT), `pop-os/upgrade` (GPL-3.0) | в планах |
-| **Rustic Snapshots / Recovery** | `Edu4rdSHL/rusnapshot` (MIT), `pop-os/systemd-boot-conf` (MIT), `PlasticRocket/atomic-rollback`; `linuxmint/timeshift` — референс | в планах |
-| **Rustic Disks** | `FyraLabs/lsblk-rs` (MIT), `cholcombe973/blkid` (MIT), `smartmontools` (GPL-2.0); `NixOS/nix` (LGPL-2.1) — эксперимент | кандидат |
-| **Rustic Logs** | `tokio-rs/tracing`, `tracing-subscriber` (json, env-filter), `EmbarkStudios/tracing-logfmt` (Apache-2.0) | стандарт для наших Rust-крейтов |
-| **Rustic Backup** | `rustic-rs/rustic` (Apache-2.0) | кандидат |
-| **Remote Desktop** | `rustdesk/rustdesk` (AGPL-3.0) | опционально |
-| **Accessibility** | `odilia-app/odilia` (MIT, screen reader), `infinityabundance/ferrokey` (Apache-2.0, экранная клавиатура) | кандидат |
-| **Welcome** | свой (в разработке) | системный |
+### ArtCraft suite (17 приложений + FontCraft)
 
-### ArtCraft suite — категория «Творчество и офис» в Welcome
+PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft, EffectCraft, AniCraft, DesignCraft, FigCraft, TextureCraft, MaterialCraft, SoundCraft, WordCraft, DeckCraft, CADCraft, GridCraft, Craft Anything + FontCraft.
 
-`storytold/artcraft` + `storytold/fontcraft` (Apache-2.0, Rust): 17 приложений — PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft, EffectCraft, AniCraft, DesignCraft, FigCraft, TextureCraft, MaterialCraft, SoundCraft, WordCraft, DeckCraft, CADCraft, GridCraft, Craft Anything, плюс FontCraft.
+## 3. Свои проекты в разработке
 
-**Ничего не предустанавливается:** в Welcome человек выбирает нужные приложения (или весь пакет) и только они ставятся. Остальные всегда доступны из Store.
+Qwark, Theta, RustonTun, Settings, Clock, Welcome (+ система: ядро, оболочка, Store).
 
-## Свои проекты в разработке
+## 4. Заметки и лицензии
 
-Qwark (AI), Theta (AI-агент для кода), RustonTun (VPN/прокси), Settings, Clock, Welcome.
-
-## Принятые решения
-
-- **Без предустановки сторонних приложений:** Welcome предлагает выбор и альтернативы.
-- **Приложения с GitHub не переименовываем** — сохраняют свои имена.
-- **Music + Media → один медиаслот** (аудио+видео); своего медиаплеера делаем только если готовых не хватит.
-- **Gallery как отдельное приложение не нужно:** картинки смотрит rustyfiles, медиа — медиаслот.
-- **Code:** выбор RSCode / Zed / Lapce, внутрь — Theta; RSCode рекомендуется.
-- **Vault:** свой Rust-клиент + опциональная синхронизация через Vaultwarden.
-- **ArtCraft:** только через выбор в Welcome / Store.
-
-## Лицензии — что помнить
-
-- **MIT / Apache-2.0 / MPL-2.0** — можно свободно использовать и модифицировать (с сохранением уведомлений).
-- **GPL-3.0** (rusty-painter, clipcat, apexshot, blue-recorder, Skykeep, Zed, clash-verge-rev, pop-os/upgrade) — при форке и распространении придётся открывать исходники этих приложений.
-- **AGPL-3.0** (Argus, Vaultwarden, RustDesk, rustunnel) — то же плюс требования при сетевом использовании; держать отдельными сервисами/пакетами.
-- **Без лицензии** (`kumarUjjawal/libmic-rs`, `BrunoCostaPrado/File-Converter`; у `timeshift` GitHub не определяет лицензию) — код брать нельзя, только идеи.
-- **PowerShell** — MIT, но C#/.NET: только опциональный shell.
-- **Pixelorama** — MIT, но Godot/GDScript: только как отдельное приложение.
+- **Lapce** — редактор кода, не Notes. Отдельного Notes в ссылках нет: iCloud Notes закрывает Skykeep; при желании сделаем свой Markdown-редактор.
+- **Gallery** отдельно не нужна: изображения открывает rustyfiles, медиа — Ruffle/music-cli/свой плеер.
+- **Ruffle** — только Flash/SWF, не общий видеоплеер; для видео нужен mpv/GStreamer или свой медиаплеер.
+- **Vaultwarden** — сервер синхронизации, а не desktop-клиент.
+- **Argus** — Windows-only; для RustonOS берём идеи в свой Monitor.
+- **Pixelorama** — Godot/GDScript, не Rust; **PowerShell** — C#/.NET; **Nix** — отдельный слой.
+- **Лицензии:** MIT/Apache-2.0/MPL-2.0 — свободно; GPL-3.0 (Zed, rusty-painter, clipcat, apexshot, blue-recorder, Skykeep, clash-verge-rev, pop-os/upgrade) — при форке открывать исходники; AGPL-3.0 (Argus, Vaultwarden, rustunnel, rustdesk) — то же + сетевые требования, держать отдельными сервисами; **без лицензии** (`kumarUjjawal/libmic-rs`, `BrunoCostaPrado/File-Converter`; у `timeshift` GitHub лицензию не видит) — код не берём, только идеи.
+- **tracing-инструкция из сообщения** (Cargo.toml: `tracing = "0.1"`, `tracing-subscriber` с `json` + `env-filter`) — берём как стандарт для будущих Rust-крейтов; применим, когда будем писать свой Rust-код.
