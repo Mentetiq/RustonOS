@@ -1,0 +1,76 @@
+#!/usr/bin/env python3
+"""RustonOS app catalog CLI: list, search, show, status, install, remove."""
+import json
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+
+API = os.environ.get("RUSTONOS_APPD_URL", "http://127.0.0.1:8081")
+CATALOG = "/opt/rustonos/catalog.json"
+
+
+def get(path):
+    with urllib.request.urlopen(API + path, timeout=10) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def post(path, ids):
+    req = urllib.request.Request(
+        API + path,
+        data=json.dumps({"ids": ids}).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=10) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def main():
+    args = sys.argv[1:]
+    cmd = args[0] if args else "list"
+    if cmd == "list":
+        with open(CATALOG, encoding="utf-8") as f:
+            apps = json.load(f)["apps"]
+        q = args[1].lower() if len(args) > 1 else ""
+        for a in apps:
+            if q and q not in (a["name"] + " " + a["category"] + " " + (a["note"] or "")).lower():
+                continue
+            flag = "+" if a["recipe"] else "-"
+            print(f"{a['n']:2d} {flag} {a['id']:<18} {a['name']:<28} {a['kind']:<9} {a['license']}")
+        return 0
+    if cmd == "show" and len(args) > 1:
+        with open(CATALOG, encoding="utf-8") as f:
+            apps = json.load(f)["apps"]
+        for a in apps:
+            if a["id"] == args[1] or str(a["n"]) == args[1]:
+                print(json.dumps(a, ensure_ascii=False, indent=2))
+                return 0
+        print("не найдено:", args[1], file=sys.stderr)
+        return 1
+    if cmd in ("status", "install", "remove"):
+        try:
+            if cmd == "status":
+                print(json.dumps(get("/api/status"), ensure_ascii=False, indent=2))
+                return 0
+            ids = args[1:]
+            if not ids:
+                print(f"использование: rustonos-apps {cmd} <id...>", file=sys.stderr)
+                return 2
+            job = post("/api/" + cmd, ids)["job"]
+            while True:
+                info = get("/api/jobs/" + job)
+                if info["state"] in ("done", "failed"):
+                    print(info["log"])
+                    return 0 if info["state"] == "done" else 1
+                time.sleep(1)
+        except urllib.error.URLError as exc:
+            print(f"rustonos-appd недоступен ({exc}); запустите systemctl start rustonos-appd", file=sys.stderr)
+            return 1
+    print("использование: rustonos-apps [list [query] | show <id|n> | status | install <id...> | remove <id...>]")
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())
