@@ -33,7 +33,7 @@ const enCore: Record<string, string> = {
   "Screenshot": "Screenshot",
   "Argus": "Argus",
   "Prism": "Prism",
-  "rustyfiles": "rustyfiles",
+  "rustyfiles": "Rustyfiles",
   "Поиск": "Search",
   "Скачать ZIP": "Download ZIP",
 
@@ -234,7 +234,7 @@ const enCore: Record<string, string> = {
   "Открытые окна: {n}": "Open windows: {n}",
   "Собственный демон Rust недоступен — показаны данные браузера.": "Native Rust daemon is unavailable — showing browser data.",
   "Отметьте приложения с GitHub, которые нужны с первого дня. Остальные можно добавить позже в Rustyard.": "Pick the GitHub apps you need from day one. You can add the rest later in Rustyard.",
-  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, rustyfiles and Rustyard are always installed — they cannot be disabled or removed. Other apps come from the GitHub catalog; the full list of 73 items opens in Rustyard → “RustonOS list · 73”.",
+  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, Rustyfiles and Rustyard are always installed — they cannot be disabled or removed. Other apps come from the GitHub catalog; the full list of 73 items opens in Rustyard → “RustonOS list · 73”.",
   "Ядро · всегда установлено": "Core · always installed",
   "Нативное приложение из каталога GitHub": "Native application from the GitHub catalog",
   "Веб-прототип показывает карточку приложения; в образе RustonOS его ставит Rustyard или пакетный менеджер.": "The web prototype shows an app card; in the RustonOS image it is installed by Rustyard or the package manager.",

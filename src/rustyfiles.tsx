@@ -350,7 +350,7 @@ export default function RustyFilesApp() {
       <div className="rf-head">
         <img src="./apps/rustyfiles.png" alt="" width={42} height={42} />
         <div className="rf-head-title">
-          <h2>rustyfiles</h2>
+          <h2>Rustyfiles</h2>
           <small>
             {t("Файловый менеджер для RustonOS · веб-версия rustyfiles из Rustyard")}
           </small>

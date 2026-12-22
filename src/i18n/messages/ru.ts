@@ -41,6 +41,8 @@ const ru: Record<string, string> = {
   "Набор приложений и язык можно изменить в Ruston Settings.": "Набор приложений и язык можно изменить в Settings.",
   "Открыть Ruston Settings": "Открыть Settings",
   "Ядро · всегда установлено": "Ядро · всегда установлено",
+  "rustyfiles": "Rustyfiles",
+  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, Rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».",
 };
 
 export default ru;

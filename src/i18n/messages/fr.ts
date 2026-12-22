@@ -180,7 +180,7 @@
   "Открытые окна: {n}": "Fenêtres ouvertes : {n}",
   "Собственный демон Rust недоступен — показаны данные браузера.": "Le démon Rust natif est indisponible — données du navigateur affichées.",
   "Отметьте приложения с GitHub, которые нужны с первого дня. Остальные можно добавить позже в Rustyard.": "Choisissez les applications GitHub dont vous avez besoin dès le premier jour. Vous pourrez ajouter les autres plus tard dans Rustyard.",
-  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, rustyfiles et Rustyard sont toujours installés — impossible de les désactiver ou de les supprimer. Les autres applications viennent du catalogue GitHub ; la liste complète des 73 éléments s'ouvre dans Rustyard → « Liste RustonOS · 73 ».",
+  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, Rustyfiles et Rustyard sont toujours installés — impossible de les désactiver ou de les supprimer. Les autres applications viennent du catalogue GitHub ; la liste complète des 73 éléments s'ouvre dans Rustyard → « Liste RustonOS · 73 ».",
   "Ядро · всегда установлено": "Noyau · toujours installé",
   "Нативное приложение из каталога GitHub": "Application native du catalogue GitHub",
   "Веб-прототип показывает карточку приложения; в образе RustonOS его ставит Rustyard или пакетный менеджер.": "Le prototype web affiche une fiche d'application ; dans l'image RustonOS, elle est installée par Rustyard ou le gestionnaire de paquets.",

@@ -180,7 +180,7 @@
   "Открытые окна: {n}": "Açık pencereler: {n}",
   "Собственный демон Rust недоступен — показаны данные браузера.": "Yerel Rust arka plan hizmeti kullanılamıyor — tarayıcı verileri gösteriliyor.",
   "Отметьте приложения с GitHub, которые нужны с первого дня. Остальные можно добавить позже в Rustyard.": "İlk günden ihtiyacınız olan GitHub uygulamalarını seçin. Gerisini daha sonra Rustyard içinden ekleyebilirsiniz.",
-  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, rustyfiles ve Rustyard her zaman yüklüdür — devre dışı bırakılamaz veya kaldırılamaz. Diğer uygulamalar GitHub kataloğundandır; 73 öğelik tam liste Rustyard → “RustonOS listesi · 73” içinde açılır.",
+  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, Rustyfiles ve Rustyard her zaman yüklüdür — devre dışı bırakılamaz veya kaldırılamaz. Diğer uygulamalar GitHub kataloğundandır; 73 öğelik tam liste Rustyard → “RustonOS listesi · 73” içinde açılır.",
   "Ядро · всегда установлено": "Çekirdek · her zaman yüklü",
   "Нативное приложение из каталога GitHub": "GitHub kataloğundan yerel uygulama",
   "Веб-прототип показывает карточку приложения; в образе RustonOS его ставит Rustyard или пакетный менеджер.": "Web prototipi bir uygulama kartı gösterir; RustonOS imajında uygulamayı Rustyard veya paket yöneticisi kurar.",

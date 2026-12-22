@@ -28,8 +28,10 @@ type RawCatalogApp = { id: string; name: string };
  * and keep their upstream names; only our own system components are renamed.
  * Legacy ids stay in the map so old saved windows/localStorage never crash.
  */
+const capFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
 const catalogNames: Record<string, string> = Object.fromEntries(
-  (catalogData as { apps: RawCatalogApp[] }).apps.map((a) => [a.id, a.name]),
+  (catalogData as { apps: RawCatalogApp[] }).apps.map((a) => [a.id, capFirst(a.name)]),
 );
 
 export const catalogIds: string[] = Object.keys(catalogNames);
@@ -39,7 +41,7 @@ const legacyNames: Record<string, string> = {
   settings: "Settings",
   clock: "Clock",
   qwark: "Qwark",
-  rustyfiles: "rustyfiles",
+  rustyfiles: "Rustyfiles",
   files: "Rustic Files",
   browser: "Rustic Browser",
   terminal: "Rustic Terminal",

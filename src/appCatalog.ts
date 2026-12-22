@@ -90,8 +90,10 @@ const DISPLAY_NAME: Record<string, string> = {
   rustyard: "Rustyard",
   settings: "Settings",
   clock: "Clock",
-  rustyfiles: "rustyfiles",
+  rustyfiles: "Rustyfiles",
 };
+
+const capFirst = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
 /** Short Russian descriptions shown in the Russian UI. */
 export const DESC_RU: Record<string, string> = {
@@ -225,7 +227,7 @@ export const CATALOG: CatalogApp[] = RAW.filter(
 ).map((a) => ({
   n: a.n,
   id: a.id,
-  name: DISPLAY_NAME[a.id] ?? a.name,
+  name: DISPLAY_NAME[a.id] ?? capFirst(a.name),
   category: categoryOf(a),
   core: CORE_IDS.includes(a.id),
   desc: DESC_RU[a.id] ?? a.note,
