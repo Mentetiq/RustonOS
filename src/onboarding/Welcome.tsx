@@ -397,7 +397,7 @@ function AppsStep({
   installed: Id[];
   onInstalled: (installed: Id[]) => void;
 }) {
-  const { t, appNames } = useI18n();
+  const { t, appNames, locale } = useI18n();
   const preset = matchPreset(installed);
   const core = CATALOG.filter((a) => a.core);
   const optional = CATALOG.filter((a) => !a.core);
@@ -485,7 +485,7 @@ function AppsStep({
                     </span>
                     <span className="w-app-copy">
                       <b>{appNames[a.id]}</b>
-                      <small>{t(a.desc)}</small>
+                      <small>{locale === "ru" ? a.desc : a.descEn}</small>
                     </span>
                     <span className="w-check" aria-hidden="true">
                       <Check size={15} strokeWidth={3} />

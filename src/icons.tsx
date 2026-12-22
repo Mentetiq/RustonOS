@@ -146,12 +146,26 @@ const designs: Record<string, readonly [typeof Compass, string]> = {
 
 const catalogLogo = new Set(catalogIds);
 
+/** Upstream logos that were sourced as SVG (vector). */
+const SVG_LOGOS = new Set([
+  "argus",
+  "wezterm",
+  "clock",
+  "apexshot",
+  "blue-recorder",
+  "lapce",
+  "prism",
+  "rustdesk",
+  "rustontun",
+  "theta",
+  "ferrokey",
+  "fontcraft",
+]);
+
 /** Real catalog apps use their upstream logos from public/settings/assets/logos. */
 export function catalogLogoUrl(id: string): string | null {
   if (!catalogLogo.has(id)) return null;
-  return id === "argus"
-    ? "./settings/assets/logos/argus.svg"
-    : `./settings/assets/logos/${id}.png`;
+  return `./settings/assets/logos/${id}.${SVG_LOGOS.has(id) ? "svg" : "png"}`;
 }
 
 const brandIcons: Partial<Record<Id, string>> = {

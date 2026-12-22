@@ -47,7 +47,7 @@ import {
 import { unzipSync, zipSync } from "fflate";
 import { saved, useOS, type Doc } from "./App";
 import { ids, Star, Icon, type Id } from "./icons";
-import { CATALOG_BY_ID, CATALOG_IDS } from "./appCatalog";
+import { appDescription, CATALOG_BY_ID, CATALOG_IDS } from "./appCatalog";
 import { useI18n } from "./i18n";
 import {
   CLIP_EVENT,
@@ -2021,7 +2021,7 @@ function SystemDashboard() {
 /** Window for a real GitHub catalog app that has no embedded web build. */
 function CatalogWindow({ id }: { id: Id }) {
   const { open, notify } = useOS();
-  const { t, appNames } = useI18n();
+  const { t, appNames, locale } = useI18n();
   const app = CATALOG_BY_ID[id];
   if (!app) return null;
   async function launch() {
@@ -2049,7 +2049,7 @@ function CatalogWindow({ id }: { id: Id }) {
           <span className="muted">{app.license}</span>
         </div>
       </div>
-      <p className="catalogNote">{app.note}</p>
+      <p className="catalogNote">{appDescription(app, locale)}</p>
       <p className="muted">
         {t("Нативное приложение из каталога GitHub")}.{" "}
         {t("Веб-прототип показывает карточку приложения; в образе RustonOS его ставит Rustyard или пакетный менеджер.")}

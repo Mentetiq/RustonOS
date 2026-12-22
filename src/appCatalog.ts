@@ -18,8 +18,10 @@ export type CatalogApp = {
   category: AppCategory;
   /** Locked core: always installed, cannot be disabled or removed. */
   core: boolean;
-  /** Short kind/category line shown in onboarding. */
+  /** Russian description (from apps/catalog.json). */
   desc: string;
+  /** English description shown in non-Russian locales. */
+  descEn: string;
   /** Raw note from apps/catalog.json (Russian). */
   note: string;
   kind: string;
@@ -84,19 +86,132 @@ const CATEGORY_MAP: Record<string, AppCategory> = {
   Безопасность: "network",
 };
 
-const KIND_LABEL: Record<string, string> = {
-  own: "Наш проект на GitHub",
-  suite: "Набор приложений с GitHub",
-  app: "Приложение с GitHub",
-  reference: "Приложение с GitHub",
-};
-
 const DISPLAY_NAME: Record<string, string> = {
   rustyard: "Rustyard",
   settings: "Settings",
   clock: "Clock",
   rustyfiles: "rustyfiles",
 };
+
+/** Short Russian descriptions shown in the Russian UI. */
+export const DESC_RU: Record<string, string> = {
+  rustyfiles: "Файловый менеджер с предпросмотром изображений, вкладками и просмотром архивов",
+  wezterm: "Терминал с GPU-ускорением и мультиплексором",
+  firefox: "Веб-браузер (Firefox ESR из пакетов Debian)",
+  qwark: "Локальный ИИ-ассистент с командами и поддержкой Ollama",
+  zed: "Быстрый совместный редактор кода",
+  rscode: "Альтернатива VS Code на Rust",
+  lapce: "Быстрый редактор кода с удалённой разработкой",
+  rustyard: "Магазин и пакетный менеджер Rustyard для Rust-приложений",
+  settings: "Настройки системы: вид, язык, док и приложения",
+  argus: "Диспетчер задач и монитор системы (референс для нашего Monitor)",
+  ruffle: "Плеер Flash- и SWF-контента",
+  "music-cli": "Терминальный Hi-Res музыкальный плеер на Rust",
+  "rusty-painter": "Рисование: кисти, слои и холст",
+  pixelorama: "Редактор пиксель-арта и анимации (Godot/GDScript)",
+  clipcat: "Менеджер буфера обмена с историей и лаунчером",
+  apexshot: "Скриншоты, запись экрана, аннотации, OCR и QR",
+  skim: "Нечёткий поиск и интерактивный фильтр в терминале",
+  rofi: "Лаунчер приложений и переключатель окон",
+  skykeep: "Клиент iCloud: заметки, напоминания, календарь, контакты, диск и фото",
+  clock: "Часы, таймер, секундомер и будильники с часовыми поясами",
+  kalker: "Научный калькулятор с комплексными числами и единицами",
+  "blue-recorder": "Запись экрана со звуком и выбором области",
+  "pop-os-upgrade": "Помощник обновления системы RustonOS",
+  rusnapshot: "Менеджер снимков и восстановления для Linux",
+  timeshift: "Точки восстановления и снимки системы",
+  smartmontools: "Диагностика дисков и мониторинг SMART",
+  theta: "ИИ-агент для кода, встраивается в редактор (в работе)",
+  rustontun: "VPN, прокси и туннели на Rust (в работе)",
+  prism: "Менеджер загрузок с паузой, продолжением и историей",
+  artcraft: "Набор из 17 творческих приложений и Studio на Rust",
+  fontcraft: "Редактор шрифтов и дизайн типографики",
+  photocraft: "Слоистый редактор изображений и ретушь фото",
+  vectorcraft: "Редактор векторной графики",
+  filmcraft: "Видеоредактор и композитинг",
+  lightcraft: "Цветокоррекция и работа со светом",
+  pdfcraft: "Просмотр, редактирование и инструменты для PDF",
+  effectcraft: "Визуальные эффекты и моушн-дизайн",
+  designcraft: "Вёрстка и дизайн интерфейсов",
+  anicraft: "2D-анимация и покадровый редактор",
+  texturecraft: "Рисование текстур для 3D-ассетов",
+  materialcraft: "Процедурные материалы в нодовом редакторе",
+  wordcraft: "Текстовый процессор и документы",
+  gridcraft: "Таблицы и анализ данных",
+  deckcraft: "Презентации и слайд-редактор",
+  cadcraft: "САПР и техническое черчение",
+  soundcraft: "Цифровая звуковая станция и аудиоредактор",
+  figcraft: "Схемы, диаграммы и блок-схемы",
+  typst: "Система вёрстки и компилятор PDF",
+  "clash-verge-rev": "Прокси-клиент с профилями и правилами (ядро Mihomo)",
+  yoinks: "Скачивание видео и медиа из терминала",
+  "rustic-backup": "Шифрованные дедуплицированные бэкапы",
+  rustdesk: "Удалённый доступ и рабочий стол",
+  odilia: "Экранный диктор для Linux",
+  ferrokey: "Экранная клавиатура с настраиваемой раскладкой",
+};
+
+/** Short English descriptions (other locales fall back to English). */
+export const DESC_EN: Record<string, string> = {
+  rustyfiles: "File manager with image previews, tabs and archive browsing",
+  wezterm: "GPU-accelerated terminal emulator and multiplexer",
+  firefox: "Web browser from Debian packages (Firefox ESR)",
+  qwark: "Local AI assistant with commands and Ollama support",
+  zed: "High-performance collaborative code editor",
+  rscode: "VS Code alternative written in Rust",
+  lapce: "Fast code editor with remote development",
+  rustyard: "Rustyard Store: Rust app catalog and package manager",
+  settings: "System settings: appearance, language, dock and apps",
+  argus: "Task manager and system monitor (Windows release; ideas for our Monitor)",
+  ruffle: "Flash and SWF content player",
+  "music-cli": "Hi-Res terminal music player written in Rust",
+  "rusty-painter": "Drawing and painting app with brushes, layers and canvas",
+  pixelorama: "Pixel-art sprite editor and animation tool (Godot/GDScript)",
+  clipcat: "Clipboard manager with history and launcher",
+  apexshot: "Screenshots, screen recording, annotations, OCR and QR",
+  skim: "Fuzzy finder and interactive filter for the terminal",
+  rofi: "Application launcher and window switcher",
+  skykeep: "iCloud client: Notes, Reminders, Calendar, Contacts, Drive and Photos",
+  clock: "Clock, timer, stopwatch and alarms with time zones",
+  kalker: "Scientific calculator with complex numbers and units",
+  "blue-recorder": "Screen recorder with audio and region capture",
+  "pop-os-upgrade": "System upgrade helper for RustonOS",
+  rusnapshot: "Snapshot and recovery manager for Linux",
+  timeshift: "System restore points and snapshot manager",
+  smartmontools: "Disk health and SMART monitoring tools",
+  theta: "AI coding agent that works inside the editor (in progress)",
+  rustontun: "Native VPN, proxy and tunnel client (in progress)",
+  prism: "Download manager with pause, resume and download history",
+  artcraft: "Native creative suite written in Rust: seventeen Craft apps and Studio",
+  fontcraft: "Font editor and type design tool",
+  photocraft: "Layered image editor and photo retouching",
+  vectorcraft: "Vector graphics editor",
+  filmcraft: "Video editor and compositor",
+  lightcraft: "Color grading and lighting tools",
+  pdfcraft: "PDF viewer, editor and document toolkit",
+  effectcraft: "Visual effects and motion toolkit",
+  designcraft: "Layout and UI design tool",
+  anicraft: "2D animation and frame-by-frame editor",
+  texturecraft: "Texture painting for 3D assets",
+  materialcraft: "Node-based procedural material editor",
+  wordcraft: "Word processor and document editor",
+  gridcraft: "Spreadsheet and data analysis",
+  deckcraft: "Presentation and slide editor",
+  cadcraft: "CAD and technical drawing",
+  soundcraft: "Digital audio workstation and audio editor",
+  figcraft: "Diagrams, flowcharts and schematics",
+  typst: "Typesetting system and PDF document compiler",
+  "clash-verge-rev": "Proxy client with profiles and rules (Mihomo core)",
+  yoinks: "Download videos and media from the terminal",
+  "rustic-backup": "Encrypted, deduplicated backup tool",
+  rustdesk: "Remote desktop client and server",
+  odilia: "Screen reader for Linux desktops",
+  ferrokey: "On-screen keyboard with customizable layouts",
+};
+
+export function appDescription(app: CatalogApp, locale: string): string {
+  return locale === "ru" ? app.desc : app.descEn;
+}
 
 function categoryOf(raw: RawApp): AppCategory {
   if (CORE_IDS.includes(raw.id)) return "system";
@@ -113,7 +228,8 @@ export const CATALOG: CatalogApp[] = RAW.filter(
   name: DISPLAY_NAME[a.id] ?? a.name,
   category: categoryOf(a),
   core: CORE_IDS.includes(a.id),
-  desc: CORE_IDS.includes(a.id) ? "Системный компонент RustonOS" : (KIND_LABEL[a.kind] ?? "Приложение с GitHub"),
+  desc: DESC_RU[a.id] ?? a.note,
+  descEn: DESC_EN[a.id] ?? a.note,
   note: a.note,
   kind: a.kind,
   url: a.url,
