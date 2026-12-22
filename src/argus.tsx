@@ -10,12 +10,14 @@ import {
   X,
 } from "lucide-react";
 import { useOS } from "./App";
-import { Icon, names, type Id } from "./icons";
+import { Icon, type Id } from "./icons";
 import { fmtSize } from "./utils/browser";
+import { useI18n } from "./i18n";
 
 type MemInfo = { used: number; total: number; limit: number } | null;
 
 function Spark({ data, max }: { data: number[]; max: number }) {
+  const { t } = useI18n();
   const w = 320;
   const h = 84;
   const pts = data.length
@@ -33,7 +35,7 @@ function Spark({ data, max }: { data: number[]; max: number }) {
       viewBox={`0 0 ${w} ${h}`}
       preserveAspectRatio="none"
       role="img"
-      aria-label="График FPS"
+      aria-label={t("График FPS")}
     >
       <polyline className="ag-grid" points={`0,${h * 0.5} ${w},${h * 0.5}`} />
       <polyline className="ag-line" points={pts} />
@@ -53,6 +55,7 @@ function Bar({ value, max }: { value: number; max: number }) {
 /** Argus — веб-версия диспетчера задач из Rustyard для RustonOS. */
 export default function ArgusApp() {
   const { run, close, notify } = useOS();
+  const { t, appNames } = useI18n();
   const [tab, setTab] = useState<"proc" | "perf">("proc");
   const [fps, setFps] = useState(0);
   const [hist, setHist] = useState<number[]>([]);
@@ -137,9 +140,9 @@ export default function ArgusApp() {
 
   function kill(id: Id) {
     if (id === "argus") return;
-    if (confirm("Завершить «" + names[id] + "»? Несохранённые данные окна будут потеряны.")) {
+    if (confirm(t("Завершить «{name}»? Несохранённые данные окна будут потеряны.", { name: appNames[id] }))) {
       close(id);
-      notify("Процесс завершён: " + names[id]);
+      notify(t("Процесс завершён: {name}", { name: appNames[id] }));
     }
   }
 
@@ -149,7 +152,7 @@ export default function ArgusApp() {
         <img src="./apps/argus-48.svg" alt="" width={44} height={44} />
         <div className="ag-head-title">
           <h2>Argus</h2>
-          <small>Диспетчер задач · веб-версия Argus из Rustyard</small>
+          <small>{t("Диспетчер задач · веб-версия Argus из Rustyard")}</small>
         </div>
         <a
           href="https://github.com/Ray-lea/Argus"
@@ -166,13 +169,13 @@ export default function ArgusApp() {
           className={tab === "proc" ? "selected" : ""}
           onClick={() => setTab("proc")}
         >
-          <Activity size={15} /> Процессы <small>{apps.length}</small>
+          <Activity size={15} /> {t("Процессы")} <small>{apps.length}</small>
         </button>
         <button
           className={tab === "perf" ? "selected" : ""}
           onClick={() => setTab("perf")}
         >
-          <Cpu size={15} /> Производительность
+          <Cpu size={15} /> {t("Производительность")}
         </button>
       </div>
 
@@ -180,9 +183,9 @@ export default function ArgusApp() {
         <>
           <div className="ag-table">
             <div className="ag-row ag-rowhead">
-              <span>Приложение</span>
-              <span>Тип</span>
-              <span>Действие</span>
+              <span>{t("Приложение")}</span>
+              <span>{t("Тип")}</span>
+              <span>{t("Действие")}</span>
             </div>
             <div className="ag-row">
               <span className="ag-app">
@@ -191,10 +194,10 @@ export default function ArgusApp() {
                 </span>
                 <b>RustonOS Shell</b>
               </span>
-              <span className="ag-type">системный процесс</span>
+              <span className="ag-type">{t("системный процесс")}</span>
               <span className="ag-act">
                 <small>
-                  {heap ? fmtSize(heap.used) + " JS heap" : "оболочка"}
+                  {heap ? fmtSize(heap.used) + " JS heap" : t("оболочка")}
                 </small>
               </span>
             </div>
@@ -204,27 +207,25 @@ export default function ArgusApp() {
                   <span className="ag-mini">
                     <Icon id={id} />
                   </span>
-                  <b>{names[id]}</b>
+                  <b>{appNames[id]}</b>
                 </span>
                 <span className="ag-type">
-                  {id === "argus" ? "это окно" : "окно приложения"}
+                  {id === "argus" ? t("это окно") : t("окно приложения")}
                 </span>
                 <span className="ag-act">
                   <button
                     disabled={id === "argus"}
-                    title={id === "argus" ? "Нельзя завершить собственное окно" : "Завершить"}
+                    title={id === "argus" ? t("Нельзя завершить собственное окно") : t("Завершить")}
                     onClick={() => kill(id)}
                   >
-                    <X size={14} /> Завершить
+                    <X size={14} /> {t("Завершить")}
                   </button>
                 </span>
               </div>
             ))}
           </div>
           <p className="ry-hint">
-            В веб-прототипе «процессы» — это открытые окна RustonOS и сама
-            оболочка. Завершение окна закрывает приложение. Нативная версия Argus
-            для Windows управляет процессами системы; её ставит Rustyard командой{" "}
+            {t("В веб-прототипе «процессы» — это открытые окна RustonOS и сама оболочка. Завершение окна закрывает приложение. Нативная версия Argus для Windows управляет процессами системы; её ставит Rustyard командой")}{" "}
             <code>rustyard install argus</code>.
           </p>
         </>
@@ -234,82 +235,78 @@ export default function ArgusApp() {
             <div className="ag-card ag-card-chart">
               <div className="ag-card-head">
                 <span>
-                  <Activity size={15} /> Частота кадров
+                  <Activity size={15} /> {t("Частота кадров")}
                 </span>
                 <b>{fps} FPS</b>
               </div>
               <Spark data={hist} max={maxFps} />
               <small>
-                Живой график requestAnimationFrame · пик {peak} FPS · окно
-                работает {upStr}
+                {t("Живой график requestAnimationFrame · пик {peak} FPS · окно работает {time}", { peak, time: upStr })}
               </small>
             </div>
             <div className="ag-card">
               <div className="ag-card-head">
                 <span>
-                  <MemoryStick size={15} /> Память JavaScript
+                  <MemoryStick size={15} /> {t("Память JavaScript")}
                 </span>
-                <b>{heap ? fmtSize(heap.used) : "н/д"}</b>
+                <b>{heap ? fmtSize(heap.used) : t("н/д")}</b>
               </div>
               {heap ? (
                 <>
                   <Bar value={heap.used} max={heap.limit || heap.total} />
                   <small>
-                    {fmtSize(heap.used)} из {fmtSize(heap.limit)} лимита heap
+                    {t("{used} из {limit} лимита heap", { used: fmtSize(heap.used), limit: fmtSize(heap.limit) })}
                   </small>
                 </>
               ) : (
                 <small>
-                  Браузер не отдаёт performance.memory. В Chromium эта метрика
-                  доступна, в других движках — нет.
+                  {t("Браузер не отдаёт performance.memory. В Chromium эта метрика доступна, в других движках — нет.")}
                 </small>
               )}
             </div>
             <div className="ag-card">
               <div className="ag-card-head">
                 <span>
-                  <HardDrive size={15} /> Хранилище браузера
+                  <HardDrive size={15} /> {t("Хранилище браузера")}
                 </span>
-                <b>{storage ? fmtSize(storage.usage) : "н/д"}</b>
+                <b>{storage ? fmtSize(storage.usage) : t("н/д")}</b>
               </div>
               {storage ? (
                 <>
                   <Bar value={storage.usage} max={storage.quota} />
                   <small>
-                    {fmtSize(storage.usage)} из {fmtSize(storage.quota)} квоты ·
-                    localStorage, кэш и данные сайтов
+                    {t("{used} из {quota} квоты · localStorage, кэш и данные сайтов", { used: fmtSize(storage.usage), quota: fmtSize(storage.quota) })}
                   </small>
                 </>
               ) : (
-                <small>Storage API недоступен в этом браузере.</small>
+                <small>{t("Storage API недоступен в этом браузере.")}</small>
               )}
             </div>
             <div className="ag-card">
               <div className="ag-card-head">
                 <span>
-                  <Cpu size={15} /> Среда
+                  <Cpu size={15} /> {t("Среда")}
                 </span>
-                <b>{cores} ядер</b>
+                <b>{t("ядер: {n}", { n: cores })}</b>
               </div>
               <div className="ag-facts">
                 <span>
-                  <Wifi size={13} /> Сеть:{" "}
-                  {navigator.onLine ? "онлайн" : "офлайн"}
+                  <Wifi size={13} /> {t("Сеть")}:{" "}
+                  {navigator.onLine ? t("онлайн") : t("офлайн")}
                 </span>
-                <span>Потоков CPU: {cores}</span>
-                {deviceMem && <span>Память устройства: ~{deviceMem} ГБ</span>}
-                <span>Окон приложений: {apps.length}</span>
+                <span>{t("Потоков CPU: {n}", { n: cores })}</span>
+                {deviceMem && (
+                  <span>{t("Память устройства: ~{n} ГБ", { n: deviceMem })}</span>
+                )}
+                <span>{t("Окон приложений: {n}", { n: apps.length })}</span>
                 <span>
-                  <RefreshCw size={13} /> Время работы окна: {upStr}
+                  <RefreshCw size={13} /> {t("Время работы окна: {time}", { time: upStr })}
                 </span>
               </div>
             </div>
           </div>
           <p className="ry-hint">
-            Argus в RustonOS показывает реальные метрики браузерного окружения
-            оболочки: FPS, JS heap, хранилище и железо. Нативный Argus из
-            Rustyard — отдельная программа для Windows с процессами, службами,
-            портами и историей нагрузки.
+            {t("Argus в RustonOS показывает реальные метрики браузерного окружения оболочки: FPS, JS heap, хранилище и железо. Нативный Argus из Rustyard — отдельная программа для Windows с процессами, службами, портами и историей нагрузки.")}
           </p>
         </>
       )}

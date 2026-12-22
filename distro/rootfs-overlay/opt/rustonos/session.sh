@@ -29,7 +29,6 @@ mkdir -p "$HOME/.config/chromium"
 while true; do
   echo "launching chromium $(date -u +%FT%TZ)"
   chromium \
-    --no-sandbox \
     --disable-gpu \
     --disable-dev-shm-usage \
     --disable-crash-reporter \

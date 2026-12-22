@@ -4,6 +4,8 @@
 
 **Принцип запуска:** ничего заранее не предустанавливаем. В образе — система (ядро, оболочка, Welcome, Settings, Store, сервисы). Welcome при первом запуске предлагает выбрать приложения и альтернативы; выбранное ставится из Rustyard / Flatpak / наших пакетов.
 
+**Вшито в RustonOS:** все 73 позиции из этого файла разложены по номерам в [`apps/catalog.json`](apps/catalog.json) и встроены в веб-оболочку (Rustic Store → «Список RustonOS · 73») и в образ (`/opt/rustonos/catalog.json`, сервис `rustonos-appd.service`, CLI `rustonos-apps`).
+
 ## 1. Основной список (нумерованный блок из обсуждения)
 
 | № | Слот | Приложение / варианты | Ссылки | Заметка |
@@ -15,7 +17,7 @@
 | 5 | Редактор кода | **Zed**, **RSCode** | `zed-industries/zed` (GPL-3.0), `rustyard.store/apps/rscode/` → `rokartur/rscode` (Apache-2.0) | Варианты на выбор |
 | 6 | Редактор кода | **Lapce** | `lapce/lapce` (Apache-2.0) | Третий вариант редактора (не Notes) |
 | 7 | Магазин | **Store на Rustyard** | `rustyardorg/rustyard` (MIT) | Каталог, установка, обновления; MCP + REST API |
-| 8 | Настройки | свои | — (делаешь) | Тема, экран, звук, сеть, питание, пользователи |
+| 8 | Настройки | **ruston-settings** | `Mentetiq/ruston-settings` (своё, делаешь) | Тема, экран, звук, сеть, питание, пользователи |
 | 9 | Монитор | свой Monitor (идеи **Argus**) | `Ray-lea/Argus` (AGPL-3.0, Windows-only) | Argus на Linux не запускается — берём идеи |
 | 10-11 | Медиа (видео + музыка) | **Ruffle**, **music-cli**; при нехватке — свой медиаплеер | `ruffle-rs/ruffle` (MIT/Apache-2.0), `noobsera13-hash/music-cli` (MIT) | Ruffle — Flash/SWF; music-cli — аудио; видео — mpv/GStreamer или свой плеер |
 | 12 | Paint | **rusty-painter**, **Pixelorama** | `Vectra777/rusty-painter` (GPL-3.0), `Orama-Interactive/Pixelorama` (MIT, Godot/GDScript) | Варианты на выбор |
@@ -25,7 +27,7 @@
 | 16 | Архивы | **Archive** на движке **tokimo** | `tokimo-lab/tokimo-package-universal-archiver` (MIT) | zip/tar/7z/rar/gz/bz2/xz/zst |
 | 17 | Поиск и лаунчер | **skim** + **rofi** | `skim-rs/skim` (MIT), `davatorium/rofi` (MIT) | Поиск/переключатель/лаунчер + свой индекс |
 | 18 | Календарь и iCloud | **Skykeep** | `YashwanthKamireddi/Skykeep` (GPL-3.0) | Apple Notes, Reminders, Calendar, Contacts, iCloud Drive, Photos |
-| 19 | Часы | свои | — (делаешь) | Часы, таймер, секундомер, будильник |
+| 19 | Часы | **ruston-clock** | `Mentetiq/ruston-clock` (своё, делаешь) | Часы, таймер, секундомер, будильник, часовой пояс по стране/городу |
 | 20 | Калькулятор | **kalker** | `PaddiM8/kalker` (MIT) | Научный синтаксис, комплексные, единицы |
 
 ## 2. Дополнительные приложения из того же сообщения
@@ -56,7 +58,7 @@ PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft, EffectCraft, AniCraft,
 
 ## 3. Свои проекты в разработке
 
-Qwark, Theta, RustonTun, Settings, Clock, Welcome (+ система: ядро, оболочка, Store).
+Qwark (`Mentetiq/qwark`), Theta (`Mentetiq/theta`), RustonTun (`Mentetiq/rustontun`), Settings (`Mentetiq/ruston-settings`), Clock (`Mentetiq/ruston-clock`), Welcome (+ система: ядро, оболочка, Store).
 
 ## 4. Заметки и лицензии
 

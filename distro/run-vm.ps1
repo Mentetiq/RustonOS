@@ -22,12 +22,13 @@ param(
 )
 $ErrorActionPreference = "Stop"
 
-$qemu = if ($env:QEMU_EXE) { $env:QEMU_EXE } else { "C:\Users\bulba\tools\qemu\qemu-system-x86_64.exe" }
+$qemuDir = Join-Path $env:LOCALAPPDATA "tools\qemu"
+$qemu = if ($env:QEMU_EXE) { $env:QEMU_EXE } else { Join-Path $qemuDir "qemu-system-x86_64.exe" }
 $disk = Join-Path $PSScriptRoot "out\rustonos-alpha.qcow2"
 
 if (!(Test-Path $qemu)) {
   Write-Host "QEMU не найден: $qemu"
-  Write-Host "Скачайте QEMU для Windows (https://qemu.weilnetz.de/) и распакуйте в C:\Users\bulba\tools\qemu"
+  Write-Host "Скачайте QEMU для Windows (https://qemu.weilnetz.de/) и распакуйте в $qemuDir"
   Write-Host "или укажите путь в переменной QEMU_EXE."
   exit 1
 }

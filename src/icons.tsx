@@ -28,7 +28,7 @@ export const names = {
   notes: "Rustic Notes",
   music: "Rustic Music",
   store: "Rustic Store",
-  settings: "Rustic Settings",
+  settings: "Ruston Settings",
   calculator: "Калькулятор",
   clock: "Часы",
   monitor: "Rustic Monitor",

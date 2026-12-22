@@ -4,6 +4,7 @@
  * Если API недоступен, используются кэш в localStorage и офлайн-снимок каталога.
  */
 import { RY_FALLBACK_DETAILS, RY_FALLBACK_POPULAR } from "./rustyardFallback";
+import { activeIntlLocale, activeLanguage, translate } from "./i18n";
 
 export const RY_API = "https://api.rustyard.store";
 export const RY_SITE = "https://rustyard.store";
@@ -287,8 +288,16 @@ export function ryLogo(app: Pick<RyApp, "id" | "repository">) {
 }
 
 export function ryNumber(n: number) {
-  if (n >= 10000) return (n / 1000).toFixed(n >= 100000 ? 0 : 1).replace(".", ",") + " тыс.";
-  return n.toLocaleString("ru");
+  const loc = activeIntlLocale();
+  if (n >= 10000)
+    return (
+      new Intl.NumberFormat(loc, {
+        maximumFractionDigits: n >= 100000 ? 0 : 1,
+      }).format(n / 1000) +
+      " " +
+      translate(activeLanguage(), "тыс.")
+    );
+  return new Intl.NumberFormat(loc).format(n);
 }
 
 export function ryFileMatchesOs(name: string, os?: string) {

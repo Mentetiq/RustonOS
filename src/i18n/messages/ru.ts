@@ -1,0 +1,37 @@
+﻿// Russian is the source language: keys are already Russian, so only special
+// non-source keys (intent trigger lists) need overrides here.
+const ru: Record<string, string> = {
+  "__intent.search": "найди,поиск,найти",
+  "__intent.theme": "тема,тему,теме,оформление",
+  "__intent.light": "светл",
+  "__intent.dark": "тёмн,темн",
+  "__intent.system": "систем,нагруз",
+  "__intent.open": "откр,запус,созда,покаж,организ",
+  "__intent.new": "созда,нов",
+  "__intent.time": "время,дата",
+  "__intent.files": "файл,документ,проводник",
+  "__intent.browser": "браузер,интернет,сайт",
+  "__intent.store": "магазин,приложени",
+  "__intent.settings": "настрой,параметр",
+  "__intent.terminal": "терминал,консол,командн",
+  "__intent.monitor": "монитор,диспетчер",
+  "__intent.ai": "ассистент,помощник",
+  "__intent.code": "код,редактор",
+  "__intent.notes": "заметк,блокнот",
+  "__intent.calendar": "календар",
+  "__intent.calculator": "калькулятор",
+  "__intent.clock": "час,будильник,таймер",
+  "__intent.archive": "архив,zip,распаков",
+  "__intent.clipboard": "буфер,clipboard",
+  "__intent.vault": "парол,хранилище,сейф,vault",
+  "__intent.screenshot": "скриншот,снимок,запис",
+  "__intent.music": "музык,плеер,аудио",
+  "__intent.gallery": "галере,обои,изображен,фото",
+  "__intent.media": "медиа,видео,кино,фильм",
+  "__intent.paint": "рисован,рисунок,холст,кисть",
+  "__intent.argus": "аргус,процесс,диспетчер",
+  "__intent.prism": "призм,загрузк,скачиван",
+  "__intent.rustyfiles": "растифайлс,rustyfiles,файловый менеджер",
+};
+
+export default ru;

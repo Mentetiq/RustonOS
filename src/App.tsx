@@ -6,7 +6,7 @@ import {
   VolumeX,
   BatteryFull,
   SlidersHorizontal,
-  ChevronDown,
+  Settings as SettingsIcon,
   Minus,
   Square,
   X,
@@ -17,10 +17,28 @@ import {
   Check,
   Maximize,
   LayoutGrid,
+  ChevronDown,
+  WifiOff,
+  BatteryLow,
+  Minimize2,
 } from "lucide-react";
-import { names, ids, Icon, Star, Crab, Folder, type Id } from "./icons";
+import { ids, Icon, Star, Crab, Folder, type Id } from "./icons";
 import { Content } from "./apps";
 import { rememberClip } from "./clip";
+import { I18nProvider, useI18n, type I18n } from "./i18n";
+import { CATALOG_IDS, isCatalogApp, normalizeInstalled } from "./appCatalog";
+import {
+  defaultOptions,
+  draftOf,
+  normalizeOptions,
+  type Options,
+  type SetupDraft,
+  type StartIcon,
+  type WidgetsUi,
+} from "./settings";
+import Welcome from "./onboarding/Welcome";
+import { CLOCK_ATTENTION_EVENT, ensureClockRuntime } from "./clock/runtime";
+
 const keywords: Partial<Record<Id, string>> = {
   files: "файлы документы проводник",
   browser: "браузер интернет сайт",
@@ -47,41 +65,69 @@ const keywords: Partial<Record<Id, string>> = {
   search: "поиск найти",
   zip: "скачать исходники проекта",
 };
-export function saved<T>(key: string, value: T) {
+
+export function saved<T>(
+  key: string,
+  value: T | (() => T),
+  normalize?: (raw: unknown) => T,
+) {
   const [v, set] = useState<T>(() => {
+    const fallback = () =>
+      typeof value === "function" ? (value as () => T)() : value;
     try {
-      return JSON.parse(localStorage[key]) ?? value;
+      const raw = localStorage.getItem(key);
+      if (raw == null) return fallback();
+      const parsed = JSON.parse(raw);
+      if (parsed == null) return fallback();
+      return normalize ? normalize(parsed) : (parsed as T);
     } catch {
-      return value;
+      return fallback();
     }
   });
   useEffect(() => {
-    localStorage[key] = JSON.stringify(v);
+    try {
+      localStorage[key] = JSON.stringify(v);
+    } catch {
+      /* private mode / quota — keep working in memory */
+    }
   }, [key, v]);
   return [v, set] as const;
 }
+
 export type Doc = { name: string; text: string; trash?: boolean };
-const defaults = {
-  light: false,
-  hue: 0,
-  motion: true,
-  size: 48,
-  volume: 65,
-  brightness: 100,
-};
+
+function initialDocs(t: I18n["t"]): Doc[] {
+  return [
+    {
+      name: t("Добро пожаловать.md"),
+      text: t(
+        "# RustonOS\nFast. Native. Intelligent.\n\nОткройте Rustic AI сочетанием Super + Space.\nЗаметки сохраняются в этом браузере.",
+      ),
+    },
+    {
+      name: "main.rs",
+      text: 'fn main() {\n    println!("Hello, RustonOS!");\n}',
+    },
+  ];
+}
+
 type OS = {
   open: (id: Id, arg?: string) => void;
   docs: Doc[];
   update: (d: Doc[]) => void;
-  opt: typeof defaults;
-  change: (o: Partial<typeof defaults>) => void;
+  opt: Options;
+  change: (o: Partial<Options>) => void;
   notify: (s: string) => void;
   run: Id[];
   close: (id: Id) => void;
   now: Date;
+  installed: Id[];
+  setup: (mode?: "full" | "apps") => void;
+  appNames: Record<Id, string>;
 };
 export const System = createContext<OS>(null!);
 export const useOS = () => useContext(System);
+
 type Win = {
   id: Id;
   x: number;
@@ -92,39 +138,337 @@ type Win = {
   arg?: string;
   serial: number;
 };
+
+function StartGlyph({ icon }: { icon: StartIcon }) {
+  if (icon === "gear") return <SettingsIcon size={20} />;
+  if (icon === "star") {
+    return (
+      <span className="startStar">
+        <Star />
+      </span>
+    );
+  }
+  if (icon === "grid") {
+    return (
+      <span className="startGrid" aria-hidden>
+        {Array.from({ length: 9 }, (_, i) => (
+          <i key={i} />
+        ))}
+      </span>
+    );
+  }
+  return <Crab />;
+}
+
+function minutesOf(hhmm: string): number {
+  const [h, m] = hhmm.split(":").map((v) => parseInt(v, 10));
+  if (!Number.isFinite(h) || !Number.isFinite(m)) return -1;
+  return h * 60 + m;
+}
+
+function inTimeRange(now: Date, start: string, end: string): boolean {
+  const s = minutesOf(start);
+  const e = minutesOf(end);
+  if (s < 0 || e < 0 || s === e) return false;
+  const cur = now.getHours() * 60 + now.getMinutes();
+  return s < e ? cur >= s && cur < e : cur >= s || cur < e;
+}
+
+function comboMatches(e: KeyboardEvent, combo: string): boolean {
+  const raw = combo.trim().toLowerCase();
+  if (!raw) return false;
+  const parts = raw.split("+").map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 0) return false;
+  const mods = new Set(["ctrl", "control", "alt", "shift", "super", "meta", "win", "cmd"]);
+  let key = "";
+  for (const p of parts) {
+    if (mods.has(p)) continue;
+    key = p;
+  }
+  if (!key) return false;
+  const needCtrl = parts.includes("ctrl") || parts.includes("control");
+  const needAlt = parts.includes("alt");
+  const needShift = parts.includes("shift");
+  const needMeta =
+    parts.includes("super") || parts.includes("meta") || parts.includes("win") || parts.includes("cmd");
+  if (
+    e.ctrlKey !== needCtrl ||
+    e.altKey !== needAlt ||
+    e.shiftKey !== needShift ||
+    e.metaKey !== needMeta
+  ) {
+    return false;
+  }
+  const k = e.key.toLowerCase();
+  const code = e.code.toLowerCase();
+  const norm = (v: string) =>
+    v === " " || v === "spacebar" ? "space" : v === "esc" ? "escape" : v === "del" ? "delete" : v;
+  const target = norm(key);
+  return norm(k) === target || code === target || code === `key${target}` || code === `digit${target}`;
+}
+
+function MonitorWidget({
+  w,
+  simulateOffline,
+  t,
+}: {
+  w: WidgetsUi;
+  simulateOffline: boolean;
+  t: I18n["t"];
+}) {
+  const [, refresh] = useState(0);
+  useEffect(() => {
+    const id = window.setInterval(
+      () => refresh((v) => v + 1),
+      Math.max(1, w.monitorRefresh) * 1000,
+    );
+    return () => window.clearInterval(id);
+  }, [w.monitorRefresh]);
+  const perf = performance as unknown as {
+    memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number };
+  };
+  const used = perf.memory ? perf.memory.usedJSHeapSize / 1048576 : null;
+  const total = perf.memory ? perf.memory.jsHeapSizeLimit / 1048576 : null;
+  return (
+    <div
+      className={"deskWidget widget-monitor size-" + w.monitorSize}
+      style={{ left: w.monitorX + "%", top: w.monitorY + "%" }}
+    >
+      <b>{t("Система")}</b>
+      {w.monitorCpu && (
+        <span>{t("Ядра CPU")}: {navigator.hardwareConcurrency || "—"}</span>
+      )}
+      {w.monitorMemory && (
+        <span>
+          {t("Память")}: {used ? `${used.toFixed(0)} / ${total?.toFixed(0)} ${t("МБ")}` : "—"}
+        </span>
+      )}
+      {w.monitorDisk && <span>{t("Диск")}: localStorage</span>}
+      {w.monitorNetwork && (
+        <span>
+          {t("Сеть")}:{" "}
+          {simulateOffline || !navigator.onLine ? t("офлайн") : t("в сети")}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function CalendarWidget({
+  now,
+  t,
+  x,
+  y,
+  size,
+}: {
+  now: Date;
+  t: I18n["t"];
+  x: number;
+  y: number;
+  size: string;
+}) {
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const first = new Date(year, month, 1);
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const offset = (first.getDay() + 6) % 7;
+  const cells: (number | null)[] = [];
+  for (let i = 0; i < offset; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+  while (cells.length % 7 !== 0) cells.push(null);
+  return (
+    <div
+      className={"deskWidget widget-calendar size-" + size}
+      style={{ left: x + "%", top: y + "%" }}
+    >
+      <b>
+        {now.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+      </b>
+      <div className="calGrid">
+        {cells.map((d, i) => (
+          <span key={i} className={d === now.getDate() ? "today" : ""}>
+            {d ?? ""}
+          </span>
+        ))}
+      </div>
+      <small>
+        {t("Сегодня")}: {now.toLocaleDateString()}
+      </small>
+    </div>
+  );
+}
+
+type Session = {
+  draft: SetupDraft;
+  replay: boolean;
+  initialStep: number;
+  leaving: boolean;
+};
+
 export default function App() {
-  const [opt, setOpt] = saved("rustic-options", defaults),
-    [docs, update] = saved<Doc[]>("rustic-docs", [
-      {
-        name: "Добро пожаловать.md",
-        text: "# RustonOS\nFast. Native. Intelligent.\n\nОткройте Rustic AI сочетанием Super + Space.\nЗаметки сохраняются в этом браузере.",
+  const [stored, setStored] = saved<Options>(
+    "rustic-options",
+    defaultOptions,
+    normalizeOptions,
+  );
+  const [session, setSession] = useState<Session | null>(() => {
+    const forced =
+      typeof location !== "undefined" &&
+      new URLSearchParams(location.search).has("welcome");
+    return stored.onboarded && !forced
+      ? null
+      : {
+          draft: draftOf(stored),
+          replay: stored.onboarded,
+          initialStep: 0,
+          leaving: false,
+        };
+  });
+
+  function clearWelcomeParam() {
+    if (typeof location === "undefined") return;
+    if (new URLSearchParams(location.search).has("welcome")) {
+      history.replaceState(null, "", location.pathname + location.hash);
+    }
+  }
+
+  // During onboarding the draft is applied to the whole shell for live preview,
+  // but nothing is persisted until the user finishes.
+  const effective: Options = session ? { ...stored, ...session.draft } : stored;
+
+  function changeStored(patch: Partial<Options>) {
+    setStored((prev) => ({ ...prev, ...patch }));
+  }
+
+  function changeDraft(patch: Partial<SetupDraft>) {
+    setSession((s) => (s ? { ...s, draft: { ...s.draft, ...patch } } : s));
+  }
+
+  function startSetup(mode: "full" | "apps" = "full") {
+    setSession((s) =>
+      s ?? {
+        draft: draftOf(stored),
+        replay: true,
+        initialStep: mode === "apps" ? 1 : 0,
+        leaving: false,
       },
-      {
-        name: "main.rs",
-        text: 'fn main() {\n    println!("Hello, RustonOS!");\n}',
-      },
-    ]);
-  const [wins, setWins] = useState<Win[]>([
-      { id: "ai", x: 0, y: 0, min: false, max: false, desk: 1, serial: 0 },
-    ]),
+    );
+  }
+
+  function cancelSetup() {
+    if (!session || !session.replay || session.leaving) return;
+    clearWelcomeParam();
+    setSession(null);
+  }
+
+  function completeSetup() {
+    if (!session || session.leaving) return;
+    const committed: Options = {
+      ...stored,
+      ...session.draft,
+      installed: normalizeInstalled(session.draft.installed),
+      onboarded: true,
+    };
+    setStored(committed);
+    setSession({ ...session, leaving: true });
+  }
+
+  return (
+    <I18nProvider locale={effective.locale}>
+      <Shell
+        effective={effective}
+        session={session}
+        onChangeStored={changeStored}
+        onChangeDraft={changeDraft}
+        onStartSetup={startSetup}
+        onCompleteSetup={completeSetup}
+        onCancelSetup={cancelSetup}
+        onWelcomeExited={() => {
+          clearWelcomeParam();
+          setSession(null);
+        }}
+      />
+    </I18nProvider>
+  );
+}
+
+type ShellProps = {
+  effective: Options;
+  session: Session | null;
+  onChangeStored: (patch: Partial<Options>) => void;
+  onChangeDraft: (patch: Partial<SetupDraft>) => void;
+  onStartSetup: (mode?: "full" | "apps") => void;
+  onCompleteSetup: (openSettings?: boolean) => void;
+  onCancelSetup: () => void;
+  onWelcomeExited: () => void;
+};
+
+function Shell({
+  effective,
+  session,
+  onChangeStored,
+  onChangeDraft,
+  onStartSetup,
+  onCompleteSetup,
+  onCancelSetup,
+  onWelcomeExited,
+}: ShellProps) {
+  const { t, appNames, formatDate, formatTime, locale } = useI18n();
+  const opt = effective;
+
+  const [docs, update] = saved<Doc[]>("rustic-docs", () => initialDocs(t));
+  const [wins, setWins] = useState<Win[]>(() =>
+      session
+        ? []
+        : [{ id: "ai", x: 0, y: 0, min: false, max: false, desk: 1, serial: 0 }],
+    ),
     [desk, setDesk] = useState(1),
     [panel, panelSet] = useState(""),
     [query, setQuery] = useState(""),
     [now, tick] = useState(new Date()),
-    [alerts, setAlerts] = useState(["RustonOS v0.1 · Рабочий стол готов"]),
-    [toast, setToast] = useState("");
+    [alerts, setAlerts] = useState<string[]>(() =>
+      session ? [] : [t("RustonOS v0.1 · Рабочий стол готов")],
+    ),
+    [toast, setToast] = useState(""),
+    [tbOpen, setTbOpen] = useState(false),
+    [trayOpen, setTrayOpen] = useState(false),
+    [privateMode, setPrivateMode] = useState(false),
+    [fps, setFps] = useState(0);
   const serial = useRef(1),
     timer = useRef(0);
-  const change = (o: Partial<typeof opt>) => setOpt((v) => ({ ...v, ...o }));
+  // Set when Welcome finishes through "Open Ruston Settings"; consumed once
+  // the exit animation ends and the shell is interactive again.
+  const openSettingsAfterSetup = useRef(false);
+  const installed = opt.installed;
+  const isAvailable = (id: Id) =>
+    !CATALOG_IDS.includes(id) || installed.includes(id);
+
+  const change = (o: Partial<Options>) => onChangeStored(o);
+
   function notify(s: string) {
     setAlerts((a) => [s, ...a]);
+    const n = opt.ui.notifications;
+    const dnd =
+      n.dnd ||
+      (n.dndSchedule && inTimeRange(new Date(), n.dndStart, n.dndEnd)) ||
+      (n.fullscreenDnd && !!document.fullscreenElement);
+    if (!n.toasts || dnd) return;
     setToast(s);
     clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setToast(""), 2800);
+    timer.current = window.setTimeout(
+      () => setToast(""),
+      Math.max(1, n.toastDuration) * 1000,
+    );
   }
+
+  function minimizeAll() {
+    setWins((a) => a.map((w) => (w.desk === desk ? { ...w, min: true } : w)));
+  }
+
   const patch = (id: Id, o: Partial<Win>) =>
     setWins((a) => a.map((w) => (w.id === id ? { ...w, ...o } : w)));
   const close = (id: Id) => setWins((a) => a.filter((w) => w.id !== id));
+
   function focus(id: Id) {
     panelSet("");
     setWins((a) => [
@@ -132,10 +476,12 @@ export default function App() {
       ...a.filter((w) => w.id === id),
     ]);
   }
+
   function toggle(p: string) {
     setQuery("");
     panelSet((v) => (p === v ? "" : p));
   }
+
   function open(id: Id, arg?: string) {
     panelSet("");
     if (id === "zip") {
@@ -148,6 +494,14 @@ export default function App() {
     if (id === "search") {
       setQuery(arg || "");
       panelSet("menu");
+      return;
+    }
+    if (!isAvailable(id)) {
+      notify(
+        t("Приложение «{name}» не установлено. Добавьте его в настройки или Rustic Store.", {
+          name: appNames[id],
+        }),
+      );
       return;
     }
     const sn = serial.current++;
@@ -169,33 +523,162 @@ export default function App() {
       ];
     });
   }
+
   const visible = wins.filter((w) => !w.min && w.desk === desk),
     active = visible[visible.length - 1]?.id;
+
+  // The Rust Clock engine runs even when its window is closed. When an alarm
+  // or timer fires, bring the Clock window to the current desktop and front,
+  // even if Clock was later removed from the installed app set.
+  const openClockAttention = useRef<() => void>(() => {});
+  openClockAttention.current = () => {
+    panelSet("");
+    const sn = serial.current++;
+    setWins((a) => {
+      const w = a.find((item) => item.id === "clock");
+      return [
+        ...a.filter((item) => item.id !== "clock"),
+        {
+          x: 0,
+          y: 0,
+          max: false,
+          serial: sn,
+          ...w,
+          id: "clock",
+          desk,
+          min: false,
+        },
+      ];
+    });
+  };
+
   useEffect(() => {
-    let t = setInterval(() => tick(new Date()), 1000);
-    return () => clearInterval(t);
+    const onClockAttention = () => openClockAttention.current();
+    window.addEventListener(CLOCK_ATTENTION_EVENT, onClockAttention);
+    // Boot the background engine (and pass the current locale) once the shell
+    // is mounted. The listener is attached first so startup rings are not lost.
+    void ensureClockRuntime(locale).catch(() => {
+      // ClockApp shows a retry state if the WASM module cannot be loaded.
+    });
+    return () => window.removeEventListener(CLOCK_ATTENTION_EVENT, onClockAttention);
+  }, [locale]);
+
+  useEffect(() => {
+    const tmr = setInterval(() => tick(new Date()), 1000);
+    return () => clearInterval(tmr);
   }, []);
+
+  useEffect(() => {
+    if (!opt.ui.advanced.fpsOverlay) {
+      setFps(0);
+      return;
+    }
+    let frames = 0;
+    let last = performance.now();
+    let raf = 0;
+    const loop = (t: number) => {
+      frames += 1;
+      if (t - last >= 500) {
+        setFps(Math.round((frames * 1000) / (t - last)));
+        frames = 0;
+        last = t;
+      }
+      raf = requestAnimationFrame(loop);
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [opt.ui.advanced.fpsOverlay]);
+
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (e.key === "Escape") panelSet("");
-      if ((e.metaKey || e.altKey || e.ctrlKey) && e.code === "Space") {
-        e.preventDefault();
-        open("ai");
+      if (session) return;
+      if (e.key === "Escape") {
+        panelSet("");
+        return;
       }
-      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-        e.preventDefault();
-        open("search");
+      const sc = opt.ui.shortcuts;
+      if (!sc.enabled) return;
+      const activeWin = wins.find((w) => w.id === active && !w.min);
+      const actions: [string, () => void][] = [
+        [sc.aiAssistant, () => open("ai")],
+        [sc.search, () => open("search")],
+        [sc.appsMenu, () => toggle("menu")],
+        [sc.quickSettings, () => toggle("quick")],
+        [sc.settings, () => open("settings")],
+        [sc.files, () => open("files")],
+        [sc.terminal, () => open("terminal")],
+        [sc.calendar, () => open("calendar")],
+        [sc.notifications, () => toggle("bell")],
+        [sc.showDesktop, minimizeAll],
+        [sc.nextWorkspace, () => setDesk((d) => (d >= 3 ? 1 : d + 1))],
+        [sc.prevWorkspace, () => setDesk((d) => (d <= 1 ? 3 : d - 1))],
+        [
+          sc.maximize,
+          () => {
+            if (activeWin) patch(activeWin.id, { max: !activeWin.max });
+          },
+        ],
+        [
+          sc.minimize,
+          () => {
+            if (activeWin) patch(activeWin.id, { min: true });
+          },
+        ],
+        [
+          sc.tileLeft,
+          () => {
+            if (activeWin && !activeWin.max) {
+              patch(activeWin.id, { x: 370 - innerWidth / 2, y: 0 });
+            }
+          },
+        ],
+        [
+          sc.tileRight,
+          () => {
+            if (activeWin && !activeWin.max) {
+              patch(activeWin.id, { x: innerWidth / 2 - 370, y: 0 });
+            }
+          },
+        ],
+        [sc.privateHotkey, () => setPrivateMode((v) => !v)],
+        [sc.clipboard, () => open("clipboard")],
+        [sc.screenshot, () => open("screenshot")],
+      ];
+      for (const [combo, run] of actions) {
+        if (combo && comboMatches(e, combo)) {
+          e.preventDefault();
+          run();
+          return;
+        }
       }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [desk]);
+    // `open` closes over current desk, installed apps and dictionary.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desk, session, installed, locale, t, opt.ui.shortcuts, wins, active]);
+
   useEffect(() => {
     function onCopy(e: ClipboardEvent) {
       const el = document.activeElement as
         | HTMLInputElement
         | HTMLTextAreaElement
         | null;
+      // Never persist secrets from Rustic Vault (or copies explicitly marked
+      // private) into the plaintext Clipboard history.
+      const selection = window.getSelection();
+      const anchor = selection?.anchorNode ?? null;
+      const anchorEl =
+        anchor && anchor.nodeType === Node.ELEMENT_NODE
+          ? (anchor as Element)
+          : anchor?.parentElement ?? null;
+      if (
+        el?.dataset.private ||
+        el?.closest(".vault") ||
+        anchorEl?.closest(".vault")
+      ) {
+        return;
+      }
       let text = "";
       if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) {
         const type = (el as HTMLInputElement).type;
@@ -210,14 +693,211 @@ export default function App() {
     document.addEventListener("copy", onCopy);
     return () => document.removeEventListener("copy", onCopy);
   }, []);
+
   const drag = useRef({ x: 0, y: 0 });
   const match = (s: string) => s.toLowerCase().includes(query.toLowerCase());
-  const results = ids.filter((id) =>
-    match(names[id] + " " + id + " " + (keywords[id] ?? "")),
+  const results = ids.filter(
+    (id) =>
+      isAvailable(id) &&
+      match(appNames[id] + " " + id + " " + (keywords[id] ? t(keywords[id]!) : "")),
   );
   const found = docs.filter((d) => !d.trash && match(d.name + " " + d.text));
   const read = (d: Doc) =>
     open(d.name.endsWith(".rs") ? "code" : "notes", d.name);
+
+  function handleWelcomeExited() {
+    const wasReplay = session?.replay;
+    const openSettings = openSettingsAfterSetup.current;
+    openSettingsAfterSetup.current = false;
+    const removed = wins.some(
+      (w) => isCatalogApp(w.id) && !installed.includes(w.id),
+    );
+    onWelcomeExited();
+    if (removed)
+      setWins((a) =>
+        a.filter((w) => !(isCatalogApp(w.id) && !installed.includes(w.id))),
+      );
+    if (openSettings) open("settings");
+    notify(
+      t(
+        wasReplay
+          ? "Настройки применены."
+          : "RustonOS настроен. Добро пожаловать!",
+      ),
+    );
+  }
+
+  function handleComplete(openSettings = false) {
+    openSettingsAfterSetup.current = openSettings;
+    onCompleteSetup(openSettings);
+  }
+
+  const shortcuts: { key: string; arg: string }[] = [
+    { key: "Домашняя", arg: "Домашняя" },
+    { key: "Документы", arg: "Документы" },
+    { key: "Корзина", arg: "Корзина" },
+  ];
+
+  // Базовые приложения (ядро) всегда на доке: Файлы, Браузер, Store, Часы;
+  // Settings — закреплён последним. Остальные места — по порядку установленных.
+  const dockPinned: Id[] = ["files", "browser", "store", "clock"];
+  const pinnedInstalled = dockPinned.filter((id) => installed.includes(id));
+  const dock: ("menu" | Id)[] = [
+    "menu",
+    ...pinnedInstalled,
+    ...installed
+      .filter((id) => id !== "settings" && !dockPinned.includes(id))
+      .slice(0, Math.max(0, 8 - pinnedInstalled.length)),
+    ...(installed.includes("settings") ? (["settings"] as Id[]) : []),
+  ];
+
+  const ui = opt.ui;
+  const a = ui.appearance;
+  const ac = ui.accessibility;
+  const dtUi = ui.dateTime;
+  const dsp = ui.display;
+  const notif = ui.notifications;
+  const pad2 = (n: number) => String(n).padStart(2, "0");
+  const day =
+    dtUi.dateFormat === "ymd"
+      ? `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(now.getDate())}`
+      : dtUi.dateFormat === "dmy"
+        ? formatDate(now, { weekday: "short", day: "numeric", month: "short" })
+            .replace(".", "")
+            .replace(",", "")
+        : `${pad2(now.getDate())}.${pad2(now.getMonth() + 1)}.${now.getFullYear()}`;
+  const clock = formatTime(now, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: dtUi.format === "12h",
+    ...(opt.taskbar.seconds || dtUi.seconds
+      ? { second: "2-digit" as const }
+      : {}),
+  });
+  const tb = opt.taskbar;
+  const tbThick = Math.max(tb.size, 46);
+  const accentColor =
+    a.accentMode === "custom" && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(a.accentCustom)
+      ? a.accentCustom
+      : ["#ffa476", "#72d9ff", "#d7a1ff"][opt.hue];
+  const nightActive =
+    dsp.nightLight &&
+    (!dsp.nightSchedule || inTimeRange(now, dsp.nightStart, dsp.nightEnd));
+  const brightnessValue = (opt.brightness / 100) * (dsp.gamma / 100);
+  let displayFilter = `brightness(${brightnessValue}) contrast(${dsp.contrast / 100}) saturate(${dsp.saturation / 100})`;
+  if (dsp.colorFilter === "grayscale") displayFilter += " grayscale(1)";
+  else if (dsp.colorFilter === "invert") displayFilter += " invert(1)";
+  else if (dsp.colorFilter === "protanopia") displayFilter += " saturate(0.65) hue-rotate(-18deg)";
+  else if (dsp.colorFilter === "deuteranopia") displayFilter += " saturate(0.65) hue-rotate(12deg)";
+  else if (dsp.colorFilter === "tritanopia") displayFilter += " saturate(0.75) hue-rotate(36deg)";
+  const tileRadius = a.iconShape === "circle" ? "50%" : a.iconShape === "square" ? "10%" : "25%";
+  const tbClass = [
+    `tb-${tb.position}`,
+    tb.glass ? "tb-glass" : "tb-solid",
+    tb.border ? "tb-border" : "tb-noborder",
+    `apps-${tb.appsPlacement}`,
+    `dock-${tb.dockPosition}`,
+    `dock-align-${tb.dockAlign}`,
+    `indicator-${tb.appIndicator}`,
+    tb.floating ? "tb-floating" : "",
+    tb.autoHide ? "tb-autohide" : "",
+    tb.autoHide && tbOpen ? "tb-revealed" : "",
+    tb.startLabel ? "start-label" : "",
+    tb.dockMagnify ? "dock-magnify" : "dock-nomagnify",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const shellClass = [
+    opt.light ? "light" : "",
+    tbClass,
+    `density-${a.density}`,
+    `winanim-${a.windowOpenStyle}`,
+    `titlebar-style-${a.titlebarStyle}`,
+    `titlebar-buttons-${a.titlebarButtons}`,
+    `wallpaper-${a.wallpaperFit}`,
+    ui.desktop.shortcutSide === "right" ? "shortcuts-right" : "",
+    ac.highContrast ? "high-contrast" : "",
+    ac.underlineLinks ? "underline-links" : "",
+    ac.reduceTransparency ? "reduce-transparency" : "",
+    ac.reduceAnimations || a.reduceMotion ? "reduce-anims" : "",
+    ac.scrollbarAlways ? "scrollbar-always" : "",
+    ac.largerTargets ? "larger-targets" : "",
+    ac.alwaysFocus ? "always-focus" : "",
+    ui.advanced.layoutDebug ? "layout-debug" : "",
+    ui.advanced.slowAnimations ? "slow-animations" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const clockWidget = tb.showClock && tb.clockAnchor !== "taskbar";
+  const tbClearTop = tb.position === "top" ? tb.size : 0;
+  const tbClearBottom = tb.position === "bottom" ? tb.size : 0;
+  const tbClearLeft = tb.position === "left" ? tbThick : 0;
+  const tbClearRight = tb.position === "right" ? tbThick : 0;
+  const clockDrag = useRef<{ offX: number; offY: number; x: number; y: number; moved: boolean } | null>(null);
+  const clockJustDragged = useRef(false);
+  function clockDown(e: React.PointerEvent<HTMLButtonElement>) {
+    if (tb.clockAnchor !== "free") return;
+    e.stopPropagation();
+    const rect = e.currentTarget.getBoundingClientRect();
+    clockJustDragged.current = false;
+    clockDrag.current = {
+      offX: e.clientX - (rect.left + rect.width / 2),
+      offY: e.clientY - (rect.top + rect.height / 2),
+      x: tb.clockX,
+      y: tb.clockY,
+      moved: false,
+    };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  }
+  function clockMove(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = clockDrag.current;
+    if (!d || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+    const x = Math.min(98, Math.max(2, ((e.clientX - d.offX) / innerWidth) * 100));
+    const y = Math.min(97, Math.max(3, ((e.clientY - d.offY) / innerHeight) * 100));
+    d.x = Math.round(x);
+    d.y = Math.round(y);
+    d.moved = true;
+    clockJustDragged.current = true;
+    e.currentTarget.style.left = `${d.x}%`;
+    e.currentTarget.style.top = `${d.y}%`;
+  }
+  function clockUp(e: React.PointerEvent<HTMLButtonElement>) {
+    const d = clockDrag.current;
+    if (!d) return;
+    clockDrag.current = null;
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    }
+    if (d.moved) {
+      change({
+        taskbar: {
+          ...opt.taskbar,
+          preset: "custom",
+          clockAnchor: "free",
+          clockX: d.x,
+          clockY: d.y,
+        },
+      });
+    }
+  }
+
+  function hotAction(action: string) {
+    if (!action || action === "none") return;
+    if (action === "quick") toggle("quick");
+    else if (action === "apps") toggle("menu");
+    else if (action === "desktop") minimizeAll();
+    else if (action === "notifications") toggle("bell");
+    else if (action === "calendar") open("calendar");
+  }
+  function updateWidget(patch: Partial<WidgetsUi>) {
+    change({
+      ui: {
+        ...opt.ui,
+        widgets: { ...opt.ui.widgets, ...patch },
+      },
+    });
+  }
+
   return (
     <System.Provider
       value={{
@@ -230,305 +910,643 @@ export default function App() {
         run: wins.map((w) => w.id),
         close,
         now,
+        installed,
+        setup: onStartSetup,
+        appNames,
       }}
     >
-      <main
-        className={opt.light ? "light" : ""}
-        style={
-          {
-            filter: `brightness(${opt.brightness}%)`,
-            "--icon": opt.size + "px",
-            "--accent": ["#ffa476", "#72d9ff", "#d7a1ff"][opt.hue],
-          } as React.CSSProperties
-        }
-        onPointerDown={() => panelSet("")}
-        onContextMenu={(e) => {
-          e.preventDefault();
-          toggle("desktop");
-        }}
-      >
+      <>
         <div
-          className={"wall " + (opt.motion ? "live" : "")}
-          style={{ filter: `hue-rotate(${[0, 190, 290][opt.hue]}deg)` }}
-        />
-        <header onPointerDown={(e) => e.stopPropagation()}>
-          <button className="brand" onClick={() => toggle("menu")}>
-            <Crab />
-            RustonOS
-          </button>
-          <i />
-          <button className="deskBtn" onClick={() => toggle("desk")}>
-            Рабочий стол {desk}
-            <ChevronDown size={14} />
-          </button>
-          <button className="date" onClick={() => open("calendar")}>
-            {now
-              .toLocaleDateString("ru", {
-                weekday: "short",
-                day: "numeric",
-                month: "short",
-              })
-              .replace(".", "")
-              .replace(",", "")}{" "}
-            <b>
-              {now.toLocaleTimeString("ru", {
-                hour: "2-digit",
-                minute: "2-digit",
-              })}
-            </b>
-          </button>
-          <div className="grow" />
-          <button onClick={() => open("search")} title="Поиск">
-            <Search size={17} />
-          </button>
-          <button className="status" onClick={() => toggle("quick")}>
-            <Wifi size={18} />
-            {opt.volume ? <Volume2 size={18} /> : <VolumeX size={18} />}
-            <BatteryFull size={21} />
-            <SlidersHorizontal size={17} />
-          </button>
-          <i />
-          <button
-            className="bell"
-            onClick={() => toggle("bell")}
-            title="Уведомления"
+          className="shell-root"
+          inert={session ? true : undefined}
+          aria-hidden={session ? true : undefined}
+        >
+          <main
+            className={shellClass}
+            style={
+              {
+                filter: displayFilter,
+                "--icon": opt.size + "px",
+                "--accent": accentColor,
+                "--tb-size": tb.size + "px",
+                "--tb-clear-top": tbClearTop + "px",
+                "--tb-clear-bottom": tbClearBottom + "px",
+                "--tb-clear-left": tbClearLeft + "px",
+                "--tb-clear-right": tbClearRight + "px",
+                "--ui-radius": a.radius + "px",
+                "--ui-blur": a.blur + "px",
+                "--ui-opacity": (a.opacity / 100).toFixed(2),
+                "--anim-factor": String(a.animationSpeed / 100),
+                "--inactive-opacity": (a.inactiveOpacity / 100).toFixed(2),
+                "--wall-dim": String(a.wallpaperDim / 100),
+                "--wall-blur": a.wallpaperBlur + "px",
+                "--wall-vignette": String(a.wallpaperVignette / 100),
+                "--tile-radius": tileRadius,
+                "--tb-opacity": (tb.opacity / 100).toFixed(2),
+                "--tb-radius": tb.radius + "px",
+                "--tb-sat": tb.saturation + "%",
+                "--tb-margin": tb.margin + "px",
+                "--tb-app-icon": tb.appIconSize + "px",
+                "--tray-icon": tb.trayIconSize + "px",
+                "--dock-gap": tb.dockGap + "px",
+                "--dock-radius": tb.dockRadius + "px",
+                "--dock-opacity": (tb.dockOpacity / 100).toFixed(2),
+                "--dock-scale": String(tb.dockHoverScale / 100),
+                "--focus-ring": ac.focusRing + "px",
+                "--text-scale": (ac.textScale / 100).toFixed(2),
+                "--cursor-size": ac.cursorSize + "px",
+              } as React.CSSProperties
+            }
+            onWheel={(e) => {
+              if (!ui.desktop.scrollSwitch && !ui.shortcuts.wheelSwitch) return;
+              const target = e.target as HTMLElement;
+              if (target.closest(".window, aside, nav, header, .deskWidget, .clockWidget")) return;
+              const dir = e.deltaY > 0 ? 1 : -1;
+              setDesk((d) => ((d - 1 + dir + 3) % 3) + 1);
+            }}
+            onPointerDown={() => panelSet("")}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              toggle("desktop");
+            }}
           >
-            <Bell size={17} />
-            {alerts.length > 0 && <em />}
-          </button>
-        </header>
-        <section className="shortcuts">
-          {["Домашняя", "Документы", "Корзина"].map((s, i) => (
-            <button key={s} onClick={() => open("files", s)}>
-              <span>
-                {i === 2 ? (
-                  <Trash2 size={42} fill="#ddd9" strokeWidth={1.5} />
-                ) : (
-                  <Folder home={!i} />
-                )}
-              </span>
-              {s}
-            </button>
-          ))}
-        </section>
-        {wins.map((w, i) => {
-          const ai = w.id === "ai";
-          return (
-            <section
-              key={w.id}
-              className={
-                "window glass " +
-                (ai ? "assistant " : "") +
-                (w.max ? "max" : "")
-              }
-              style={{
-                display: w.min || w.desk !== desk ? "none" : "flex",
-                zIndex: i + 1,
-                left: `calc(50% + ${w.x}px)`,
-                top: `calc(50% - 26px + ${w.y}px)`,
-              }}
-              onContextMenu={(e) => e.stopPropagation()}
-              onPointerDown={(e) => {
-                e.stopPropagation();
-                focus(w.id);
-              }}
-            >
-              <div
-                className="titlebar"
-                onDoubleClick={() => patch(w.id, { max: !w.max })}
-                onPointerDown={(e) => {
-                  if ((e.target as HTMLElement).closest("button")) return;
-                  e.currentTarget.setPointerCapture(e.pointerId);
-                  drag.current = { x: e.clientX - w.x, y: e.clientY - w.y };
-                }}
-                onPointerMove={(e) => {
-                  if (w.max || !e.currentTarget.hasPointerCapture(e.pointerId))
-                    return;
-                  const bound = (a: number, b: number) =>
-                    Math.min(Math.max(a, -b), b);
-                  patch(w.id, {
-                    x: bound(e.clientX - drag.current.x, innerWidth / 2 - 90),
-                    y: bound(
-                      e.clientY - drag.current.y,
-                      Math.max(
-                        0,
-                        (innerHeight -
-                          e.currentTarget.parentElement!.offsetHeight) /
-                          2 -
-                          65,
-                      ),
-                    ),
-                  });
-                }}
-              >
-                <span className="mini">
-                  {ai ? <Star /> : <Icon id={w.id} />}
-                </span>
-                {names[w.id]}
-                <div className="grow" />
-                <button
-                  title="Свернуть"
-                  onClick={() => patch(w.id, { min: true })}
-                >
-                  <Minus />
-                </button>
-                <button
-                  title="Развернуть"
-                  onClick={() => patch(w.id, { max: !w.max })}
-                >
-                  <Square size={13} />
-                </button>
-                <button title="Закрыть" onClick={() => close(w.id)}>
-                  <X />
-                </button>
-              </div>
-              <Content key={w.serial} id={w.id} arg={w.arg} />
-            </section>
-          );
-        })}
-        <nav className="glass" onPointerDown={(e) => e.stopPropagation()}>
-          {(["menu", ...ids.slice(0, 9)] as const).map((id) => (
             <div
-              key={id}
-              className={id === "files" || id === "settings" ? "split" : ""}
-            >
-              <button
-                data-label={id === "menu" ? "Приложения" : names[id]}
-                aria-label={id === "menu" ? "Приложения" : names[id]}
-                onClick={() =>
-                  id === "menu"
-                    ? toggle("menu")
-                    : active === id && !panel
-                      ? patch(id, { min: true })
-                      : open(id)
-                }
-              >
-                <Icon id={id} />
-                {wins.some((w) => w.id === id && w.desk === desk) && <small />}
-              </button>
-            </div>
-          ))}
-        </nav>
-        {panel && (
-          <>
-            <div className="shield" />
-            <aside
-              className={"glass " + panel}
+              className={"wall " + (opt.motion && !a.reduceMotion ? "live" : "")}
+              style={{
+                filter: `hue-rotate(${[0, 190, 290][opt.hue]}deg) brightness(${1 - a.wallpaperDim / 100}) blur(${a.wallpaperBlur}px)`,
+              }}
+            />
+            <div
+              className="nightLight"
+              style={{ opacity: nightActive ? (dsp.nightWarmth / 100) * 1.1 : 0 }}
+            />
+            {tb.autoHide && (
+              <div
+                className={`tbEdge edge-${tb.position}`}
+                onPointerEnter={() => setTbOpen(true)}
+              />
+            )}
+            <header
+              className="taskbar"
               onPointerDown={(e) => e.stopPropagation()}
+              onPointerLeave={() => {
+                if (tb.autoHide) setTbOpen(false);
+              }}
             >
-              {panel === "menu" ? (
-                <>
-                  <label className="search">
-                    <Search size={18} />
-                    <input
-                      autoFocus
-                      placeholder="Поиск приложений и файлов"
-                      value={query}
-                      onChange={(e) => setQuery(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          if (results[0]) open(results[0]);
-                          else if (found[0]) read(found[0]);
+              {tb.showStart && (
+                <button
+                  className="brand"
+                  onClick={() => toggle("menu")}
+                  aria-label="RustonOS"
+                  title="RustonOS"
+                >
+                  <StartGlyph icon={tb.startIcon} />
+                  {tb.startLabel && <span className="brandLabel">RustonOS</span>}
+                </button>
+              )}
+              {tb.showWorkspaceSwitch && (
+                <div className="workspaceSwitch" role="group" aria-label={t("Рабочий стол")}>
+                  {[1, 2, 3].map((n) => (
+                    <button
+                      key={n}
+                      className={n === desk ? "on" : ""}
+                      onClick={() => setDesk(n)}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {tb.showTaskList && (
+                <div className="taskList" role="group" aria-label={t("Окна")}>
+                  {wins
+                    .filter((w) => w.desk === desk)
+                    .map((w) => (
+                      <button
+                        key={w.id}
+                        className={active === w.id && !w.min ? "on" : ""}
+                        title={appNames[w.id]}
+                        onClick={() => {
+                          if (w.min) patch(w.id, { min: false });
+                          focus(w.id);
+                        }}
+                      >
+                        <Icon id={w.id} />
+                        <span>{appNames[w.id].replace("Rustic ", "")}</span>
+                      </button>
+                    ))}
+                </div>
+              )}
+              {tb.appsPlacement === "taskbar" && (
+                <div
+                  className="taskbarApps"
+                  role="group"
+                  aria-label={t("Приложения")}
+                >
+                  {dock
+                    .filter((id): id is Id => id !== "menu")
+                    .map((id) => (
+                      <button
+                        key={id}
+                        data-label={appNames[id]}
+                        aria-label={appNames[id]}
+                        onClick={() =>
+                          active === id && !panel
+                            ? patch(id, { min: true })
+                            : open(id)
                         }
-                      }}
-                    />
-                  </label>
-                  <div className="apps">
-                    {results.map((id) => (
-                      <button key={id} onClick={() => open(id)}>
+                      >
                         <Icon id={id} />
-                        {names[id].replace("Rustic ", "")}
+                        {wins.some((w) => w.id === id && w.desk === desk) && (
+                          <small />
+                        )}
                       </button>
                     ))}
-                  </div>
-                  {query &&
-                    found.map((d) => (
-                      <button key={d.name} onClick={() => read(d)}>
-                        {d.name}
-                      </button>
-                    ))}
-                  {!results.length && !found.length && "Ничего не найдено"}
-                </>
-              ) : panel === "desk" ? (
-                [1, 2, 3].map((n) => (
-                  <button
-                    key={n}
-                    onClick={() => {
-                      setDesk(n);
-                      panelSet("");
-                    }}
-                  >
-                    <LayoutGrid size={18} />
-                    Рабочий стол {n} {n === desk && <Check size={16} />}
-                  </button>
-                ))
-              ) : panel === "quick" ? (
-                <>
-                  <h3>Быстрые настройки</h3>
-                  <label>
-                    <Sun />
-                    <input
-                      type="range"
-                      min={35}
-                      value={opt.brightness}
-                      onChange={(e) => change({ brightness: +e.target.value })}
-                    />
-                  </label>
-                  <label>
-                    <Volume2 />
-                    <input
-                      type="range"
-                      value={opt.volume}
-                      onChange={(e) => change({ volume: +e.target.value })}
-                    />
-                  </label>
-                  <button onClick={() => change({ light: !opt.light })}>
-                    {opt.light ? "Тёмная" : "Светлая"} тема
-                  </button>
-                  <button onClick={() => open("settings")}>
-                    Все настройки
-                  </button>
-                </>
-              ) : panel === "bell" ? (
-                <>
-                  <h3>Уведомления</h3>
-                  {alerts.length ? (
-                    <>
-                      {alerts.map((a, i) => (
-                        <p key={i}>{a}</p>
-                      ))}
-                      <button onClick={() => setAlerts([])}>Очистить</button>
-                    </>
-                  ) : (
-                    "Нет уведомлений"
+                </div>
+              )}
+              <div className="grow" />
+              {tb.showSearch && (
+                <button
+                  className="tbSearch"
+                  onClick={() => open("search")}
+                  title={t("Поиск")}
+                >
+                  <Search size={17} />
+                </button>
+              )}
+              {tb.showTray && (
+                <div className="tray" role="group" aria-label={t("Трей")}>
+                  {tb.trayHiddenIcons && (
+                    <button
+                      className="trayMore"
+                      onClick={() => setTrayOpen((v) => !v)}
+                      title={t("Скрытые значки")}
+                    >
+                      <ChevronDown size={15} />
+                    </button>
                   )}
-                </>
-              ) : (
-                <>
-                  <button onClick={() => open("settings")}>
-                    Настроить рабочий стол
-                  </button>
+                  {(!tb.trayHiddenIcons || trayOpen) && (
+                    <>
+                      {tb.showNetwork && (
+                        <span className="trayIco" title={t("Сеть")}>
+                          {ui.advanced.simulateOffline ? (
+                            <WifiOff size={18} />
+                          ) : (
+                            <Wifi size={18} />
+                          )}
+                        </span>
+                      )}
+                      {tb.showVolume && (
+                        <span className="trayIco" title={t("Громкость")}>
+                          {opt.volume ? <Volume2 size={18} /> : <VolumeX size={18} />}
+                        </span>
+                      )}
+                      {tb.showBattery && (
+                        <span className="trayIco" title={t("Батарея")}>
+                          {ui.advanced.simulateLowBattery ? (
+                            <BatteryLow size={21} />
+                          ) : (
+                            <BatteryFull size={21} />
+                          )}
+                        </span>
+                      )}
+                    </>
+                  )}
+                  {tb.showQuick && (
+                    <button
+                      className="status"
+                      onClick={() => toggle("quick")}
+                      title={t("Быстрые настройки")}
+                    >
+                      <SlidersHorizontal size={17} />
+                    </button>
+                  )}
+                  {tb.showNotifications && (
+                    <button
+                      className="bell"
+                      onClick={() => toggle("bell")}
+                      title={t("Уведомления")}
+                    >
+                      <Bell size={17} />
+                      {alerts.length > 0 && <em />}
+                    </button>
+                  )}
+                  {tb.showDesktopButton && (
+                    <button
+                      className="trayDesk"
+                      onClick={minimizeAll}
+                      title={t("Свернуть всё")}
+                    >
+                      <Minimize2 size={17} />
+                    </button>
+                  )}
+                  {tb.showClock && tb.clockAnchor === "taskbar" && (
+                    <button className="date" onClick={() => open("calendar")}>
+                      {tb.showDate && <span>{day}</span>} <b>{clock}</b>
+                    </button>
+                  )}
+                </div>
+              )}
+            </header>
+            {ui.desktop.showShortcuts && (
+              <section className="shortcuts">
+                {shortcuts.map((s, i) => (
                   <button
-                    onClick={() =>
-                      document.fullscreenElement
-                        ? document.exitFullscreen()
-                        : document.documentElement
-                            .requestFullscreen()
-                            .catch(() => notify("Полный экран недоступен"))
+                    key={s.arg}
+                    onClick={
+                      ui.desktop.shortcutsSingleClick
+                        ? () => open("files", s.arg)
+                        : undefined
+                    }
+                    onDoubleClick={
+                      ui.desktop.shortcutsSingleClick
+                        ? undefined
+                        : () => open("files", s.arg)
                     }
                   >
-                    <Maximize size={16} /> Полный экран
+                    <span>
+                      {i === 2 ? (
+                        <Trash2 size={42} fill="#ddd9" strokeWidth={1.5} />
+                      ) : (
+                        <Folder home={!i} />
+                      )}
+                    </span>
+                    {t(s.key)}
                   </button>
-                  <button onClick={() => open("zip")}>
-                    <Download size={16} /> Скачать ZIP
+                ))}
+              </section>
+            )}
+            {clockWidget && (
+              <button
+                className={
+                  `clockWidget anchor-${tb.clockAnchor}` +
+                  (tb.clockCard ? " card" : "") +
+                  (tb.clockAnchor === "free" ? " free" : "")
+                }
+                style={
+                  tb.clockAnchor === "free"
+                    ? {
+                        left: `${tb.clockX}%`,
+                        top: `${tb.clockY}%`,
+                        fontSize: `${tb.clockSize}px`,
+                      }
+                    : { fontSize: `${tb.clockSize}px` }
+                }
+                onPointerDown={clockDown}
+                onPointerMove={clockMove}
+                onPointerUp={clockUp}
+                onPointerCancel={clockUp}
+                onClick={() => {
+                  if (clockJustDragged.current) {
+                    clockJustDragged.current = false;
+                    return;
+                  }
+                  open("calendar");
+                }}
+              >
+                {tb.showDate && <span className="clockWidgetDate">{day}</span>}
+                <b className="clockWidgetTime">{clock}</b>
+              </button>
+            )}
+            {ui.widgets.enabled && ui.widgets.notesEnabled && (
+              <div
+                className={"deskWidget widget-notes size-" + ui.widgets.notesSize}
+                style={{ left: ui.widgets.notesX + "%", top: ui.widgets.notesY + "%" }}
+              >
+                <b>{t("Заметка")}</b>
+                <textarea
+                  key={opt.locale + "notes"}
+                  defaultValue={ui.widgets.notesText}
+                  spellCheck={false}
+                  onBlur={(e) => updateWidget({ notesText: e.target.value })}
+                />
+              </div>
+            )}
+            {ui.widgets.enabled && ui.widgets.calendarEnabled && (
+              <CalendarWidget
+                now={now}
+                t={t}
+                x={ui.widgets.calendarX}
+                y={ui.widgets.calendarY}
+                size={ui.widgets.calendarSize}
+              />
+            )}
+            {ui.widgets.enabled && ui.widgets.monitorEnabled && (
+              <MonitorWidget
+                w={ui.widgets}
+                simulateOffline={ui.advanced.simulateOffline}
+                t={t}
+              />
+            )}
+            {ui.desktop.hotCorners &&
+              (
+                [
+                  ["tl", ui.desktop.hotCornerTL],
+                  ["tr", ui.desktop.hotCornerTR],
+                  ["bl", ui.desktop.hotCornerBL],
+                  ["br", ui.desktop.hotCornerBR],
+                ] as const
+              ).map(([corner, action]) => (
+                <div
+                  key={corner}
+                  className={"hotCorner " + corner}
+                  onPointerEnter={() => hotAction(action)}
+                />
+              ))}
+            {wins.map((w, i) => {
+              const ai = w.id === "ai";
+              return (
+                <section
+                  key={w.id}
+                  className={
+                    "window glass " +
+                    (ai ? "assistant " : "") +
+                    (w.max ? "max " : "") +
+                    (w.id !== active ? "inactive" : "")
+                  }
+                  style={{
+                    display: w.min || w.desk !== desk ? "none" : "flex",
+                    zIndex: i + 1,
+                    left: `calc(50% + ${w.x}px)`,
+                    top: `calc(50% - 26px + ${w.y}px)`,
+                  }}
+                  onContextMenu={(e) => e.stopPropagation()}
+                  onPointerEnter={() => {
+                    if (ui.desktop.focusFollowsMouse && !w.min && w.id !== active) {
+                      focus(w.id);
+                    }
+                  }}
+                  onPointerDown={(e) => {
+                    e.stopPropagation();
+                    focus(w.id);
+                  }}
+                >
+                  <div
+                    className="titlebar"
+                    onDoubleClick={() =>
+                      patch(
+                        w.id,
+                        ui.desktop.doubleClickTitle === "minimize"
+                          ? { min: true }
+                          : { max: !w.max },
+                      )
+                    }
+                    onPointerDown={(e) => {
+                      if ((e.target as HTMLElement).closest("button")) return;
+                      e.currentTarget.setPointerCapture(e.pointerId);
+                      drag.current = {
+                        x: e.clientX - w.x,
+                        y: e.clientY - w.y,
+                      };
+                    }}
+                    onPointerMove={(e) => {
+                      if (
+                        w.max ||
+                        !e.currentTarget.hasPointerCapture(e.pointerId)
+                      )
+                        return;
+                      const bound = (a: number, b: number) =>
+                        Math.min(Math.max(a, -b), b);
+                      patch(w.id, {
+                        x: bound(e.clientX - drag.current.x, innerWidth / 2 - 90),
+                        y: bound(
+                          e.clientY - drag.current.y,
+                          Math.max(
+                            0,
+                            (innerHeight -
+                              e.currentTarget.parentElement!.offsetHeight) /
+                              2 -
+                              65,
+                          ),
+                        ),
+                      });
+                    }}
+                  >
+                    <span className="mini">
+                      {ai ? <Star /> : <Icon id={w.id} />}
+                    </span>
+                    <span className="winTitle">{appNames[w.id]}</span>
+                    <div className="grow" />
+                    <button
+                      title={t("Свернуть")}
+                      aria-label={t("Свернуть")}
+                      onClick={() => patch(w.id, { min: true })}
+                    >
+                      <Minus />
+                    </button>
+                    <button
+                      title={t("Развернуть")}
+                      aria-label={t("Развернуть")}
+                      onClick={() => patch(w.id, { max: !w.max })}
+                    >
+                      <Square size={13} />
+                    </button>
+                    <button
+                      title={t("Закрыть")}
+                      aria-label={t("Закрыть")}
+                      onClick={() => close(w.id)}
+                    >
+                      <X />
+                    </button>
+                  </div>
+                  <Content key={w.serial} id={w.id} arg={w.arg} />
+                </section>
+              );
+            })}
+            {tb.appsPlacement === "dock" && (
+            <nav className="glass" onPointerDown={(e) => e.stopPropagation()}>
+              {dock.map((id) => (
+                <div
+                  key={id}
+                  className={id === "files" || id === "settings" ? "split" : ""}
+                >
+                  <button
+                    data-label={id === "menu" ? t("Приложения") : appNames[id]}
+                    aria-label={id === "menu" ? t("Приложения") : appNames[id]}
+                    onClick={() =>
+                      id === "menu"
+                        ? toggle("menu")
+                        : active === id && !panel
+                          ? patch(id, { min: true })
+                          : open(id)
+                    }
+                  >
+                    <Icon id={id} />
+                    {wins.some((w) => w.id === id && w.desk === desk) && (
+                      <small />
+                    )}
                   </button>
-                </>
-              )}
-            </aside>
-          </>
+                </div>
+              ))}
+            </nav>
+            )}
+            {panel && (
+              <>
+                <div className="shield" />
+                <aside
+                  className={"glass " + panel}
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  {panel === "menu" ? (
+                    <>
+                      <label className="search">
+                        <Search size={18} />
+                        <input
+                          autoFocus
+                          placeholder={t("Поиск приложений и файлов")}
+                          value={query}
+                          onChange={(e) => setQuery(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              if (results[0]) open(results[0]);
+                              else if (found[0]) read(found[0]);
+                            }
+                          }}
+                        />
+                      </label>
+                      <div className="apps">
+                        {results.map((id) => (
+                          <button key={id} onClick={() => open(id)}>
+                            <Icon id={id} />
+                            {appNames[id].replace("Rustic ", "")}
+                          </button>
+                        ))}
+                      </div>
+                      {query &&
+                        found.map((d) => (
+                          <button key={d.name} onClick={() => read(d)}>
+                            {d.name}
+                          </button>
+                        ))}
+                      {!results.length &&
+                        !found.length &&
+                        t("Ничего не найдено")}
+                    </>
+                  ) : panel === "quick" ? (
+                    <>
+                      <h3>{t("Быстрые настройки")}</h3>
+                      <div className="desks">
+                        {[1, 2, 3].map((n) => (
+                          <button
+                            key={n}
+                            className={n === desk ? "on" : ""}
+                            onClick={() => {
+                              setDesk(n);
+                              panelSet("");
+                            }}
+                          >
+                            <LayoutGrid size={16} />
+                            {t("Рабочий стол {n}", { n })}
+                            {n === desk && <Check size={16} />}
+                          </button>
+                        ))}
+                      </div>
+                      <label>
+                        <Sun />
+                        <input
+                          type="range"
+                          min={35}
+                          value={opt.brightness}
+                          onChange={(e) =>
+                            change({ brightness: +e.target.value })
+                          }
+                        />
+                      </label>
+                      <label>
+                        <Volume2 />
+                        <input
+                          type="range"
+                          value={opt.volume}
+                          onChange={(e) => change({ volume: +e.target.value })}
+                        />
+                      </label>
+                      <button onClick={() => change({ light: !opt.light })}>
+                        {t(opt.light ? "Тёмная тема" : "Светлая тема")}
+                      </button>
+                      <button onClick={() => open("settings")}>
+                        {t("Все настройки")}
+                      </button>
+                    </>
+                  ) : panel === "bell" ? (
+                    <>
+                      <h3>{t("Уведомления")}</h3>
+                      {alerts.length ? (
+                        <>
+                          {alerts.map((a, i) => (
+                            <p key={i}>{a}</p>
+                          ))}
+                          <button onClick={() => setAlerts([])}>
+                            {t("Очистить")}
+                          </button>
+                        </>
+                      ) : (
+                        t("Нет уведомлений")
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <button onClick={() => open("settings")}>
+                        {t("Настроить рабочий стол")}
+                      </button>
+                      <button
+                        onClick={() =>
+                          document.fullscreenElement
+                            ? document.exitFullscreen()
+                            : document.documentElement
+                                .requestFullscreen()
+                                .catch(() =>
+                                  notify(t("Полный экран недоступен")),
+                                )
+                        }
+                      >
+                        <Maximize size={16} /> {t("Полный экран")}
+                      </button>
+                      <button onClick={() => open("zip")}>
+                        <Download size={16} /> {t("Скачать ZIP")}
+                      </button>
+                    </>
+                  )}
+                </aside>
+              </>
+            )}
+            {toast && (
+              <div
+                className={
+                  `toast glass pos-${notif.position} tanim-${notif.animation}` +
+                  (notif.showPreview ? "" : " private")
+                }
+                style={{ opacity: notif.opacity / 100 }}
+              >
+                {notif.showPreview ? toast : t("Новое уведомление")}
+              </div>
+            )}
+            {privateMode && (
+              <div className="privateOverlay">
+                <b>{t("Приватный режим")}</b>
+                <span>{t("Содержимое скрыто. Нажмите, чтобы вернуться.")}</span>
+                <button onClick={() => setPrivateMode(false)}>{t("Выйти")}</button>
+              </div>
+            )}
+            {ui.advanced.fpsOverlay && fps > 0 && (
+              <div className="fpsOverlay">{fps} FPS</div>
+            )}
+          </main>
+        </div>
+
+        {session && (
+          <Welcome
+            draft={session.draft}
+            replay={session.replay}
+            initialStep={session.initialStep}
+            leaving={session.leaving}
+            motion={opt.motion}
+            onChange={onChangeDraft}
+            onComplete={handleComplete}
+            onCancel={onCancelSetup}
+            onExited={handleWelcomeExited}
+          />
         )}
-        {toast && <div className="toast glass">{toast}</div>}
-      </main>
+      </>
     </System.Provider>
   );
 }

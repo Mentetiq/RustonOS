@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+﻿import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useOS } from "./App";
 import { downloadBlob, fmtDuration, fmtSize, uid } from "./utils/browser";
+import { useI18n } from "./i18n";
 
 type Status = "downloading" | "paused" | "done" | "error" | "canceled";
 type Item = {
@@ -83,6 +84,7 @@ function nameFromDisposition(cd: string | null) {
 
 export default function PrismApp() {
   const { notify } = useOS();
+  const { t, formatTime } = useI18n();
   const [items, setItems] = useState<Item[]>(loadHistory);
   const [url, setUrl] = useState("");
   const [filter, setFilter] = useState<"all" | "active" | "done">("all");
@@ -194,7 +196,7 @@ export default function PrismApp() {
         type,
       });
       downloadBlob(name, blob);
-      notify("Скачано: " + name + " · " + fmtSize(received));
+      notify(t("Скачано: {name} · {size}", { name, size: fmtSize(received) }));
     } catch (e) {
       if (!mounted.current) return;
       const cur = ctl.current[item.id];
@@ -208,9 +210,9 @@ export default function PrismApp() {
         update(item.id, {
           status: "error",
           speed: 0,
-          error: (e as Error)?.message || "Ошибка сети",
+          error: (e as Error)?.message || t("Ошибка сети"),
         });
-        notify("Не удалось скачать: " + item.name);
+        notify(t("Не удалось скачать: {name}", { name: item.name }));
       }
     }
   }
@@ -228,7 +230,7 @@ export default function PrismApp() {
     try {
       new URL(s);
     } catch {
-      return notify("Некорректная ссылка");
+      return notify(t("Некорректная ссылка"));
     }
     const item: Item = {
       id: uid(),
@@ -309,7 +311,7 @@ export default function PrismApp() {
         <div className="pr-head-title">
           <h2>Prism</h2>
           <small>
-            Менеджер загрузок для RustonOS · веб-версия Prism из Rustyard
+            {t("Менеджер загрузок для RustonOS · веб-версия Prism из Rustyard")}
           </small>
         </div>
         <a
@@ -332,15 +334,15 @@ export default function PrismApp() {
         <input
           value={url}
           onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://example.com/file.zip или ссылка на файл"
-          aria-label="Ссылка для скачивания"
+          placeholder={t("https://example.com/file.zip или ссылка на файл")}
+          aria-label={t("Ссылка для скачивания")}
         />
         <button className="vault-primary" type="submit" disabled={!url.trim()}>
-          <ArrowDownToLine size={16} /> Скачать
+          <ArrowDownToLine size={16} /> {t("Скачать")}
         </button>
       </form>
       <div className="pr-demo">
-        <span>Попробовать:</span>
+        <span>{t("Попробовать:")}</span>
         <button type="button" onClick={() => add(readmeDemo)}>
           README Rustyard
         </button>
@@ -348,8 +350,7 @@ export default function PrismApp() {
           RustonOS.zip
         </button>
         <small>
-          Ссылка скачивается браузером. Если сайт запрещает CORS, появится
-          кнопка «напрямую».
+          {t("Ссылка скачивается браузером. Если сайт запрещает CORS, появится кнопка «напрямую».")}
         </small>
       </div>
 
@@ -358,31 +359,31 @@ export default function PrismApp() {
           className={filter === "all" ? "selected" : ""}
           onClick={() => setFilter("all")}
         >
-          Все <small>{items.length}</small>
+          {t("Все")} <small>{items.length}</small>
         </button>
         <button
           className={filter === "active" ? "selected" : ""}
           onClick={() => setFilter("active")}
         >
-          Активные <small>{activeCount}</small>
+          {t("Активные")} <small>{activeCount}</small>
         </button>
         <button
           className={filter === "done" ? "selected" : ""}
           onClick={() => setFilter("done")}
         >
-          Завершённые <small>{doneCount}</small>
+          {t("Завершённые")} <small>{doneCount}</small>
         </button>
         <div className="grow" />
         <button disabled={!doneCount} onClick={clearDone}>
-          <Trash2 size={14} /> Очистить готовые
+          <Trash2 size={14} /> {t("Очистить готовые")}
         </button>
       </div>
 
       {shown.length === 0 ? (
         <div className="empty">
           {items.length
-            ? "В этом фильтре пока пусто"
-            : "Загрузок пока нет. Вставьте ссылку на файл или нажмите «RustonOS.zip»."}
+            ? t("В этом фильтре пока пусто")
+            : t("Загрузок пока нет. Вставьте ссылку на файл или нажмите «RustonOS.zip».")}
         </div>
       ) : (
         shown.map((it) => {
@@ -427,15 +428,17 @@ export default function PrismApp() {
                       </span>
                       <span>
                         {it.status === "paused"
-                          ? "пауза"
+                          ? t("пауза")
                           : it.speed > 0
-                            ? fmtSize(it.speed) + "/с"
+                            ? fmtSize(it.speed) + "/" + t("с")
                             : "…"}
                         {it.status === "downloading" &&
                         it.size &&
                         it.speed > 0
-                          ? " · осталось ~" +
-                            fmtDuration((it.size - it.received) / it.speed)
+                          ? " · " +
+                            t("осталось ~{time}", {
+                              time: fmtDuration((it.size - it.received) / it.speed),
+                            })
                           : ""}
                       </span>
                     </div>
@@ -444,30 +447,30 @@ export default function PrismApp() {
                 {it.status === "done" && (
                   <div className="pr-meta">
                     <span>
-                      Готово · {fmtSize(it.size)} ·{" "}
-                      {new Date(it.at).toLocaleTimeString("ru", {
+                      {t("Готово")} · {fmtSize(it.size)} ·{" "}
+                      {formatTime(it.at, {
                         hour: "2-digit",
                         minute: "2-digit",
                       })}
                     </span>
-                    <span>сохранено в загрузки браузера</span>
+                    <span>{t("сохранено в загрузки браузера")}</span>
                   </div>
                 )}
                 {it.status === "canceled" && (
                   <div className="pr-meta">
-                    <span>Отменено</span>
+                    <span>{t("Отменено")}</span>
                     <a href={it.url} target="_blank" rel="noreferrer">
-                      Открыть напрямую <ExternalLink size={11} />
+                      {t("Открыть напрямую")} <ExternalLink size={11} />
                     </a>
                   </div>
                 )}
                 {it.status === "error" && (
                   <div className="pr-meta err">
                     <span>
-                      Ошибка: {it.error}. Сайт может запрещать CORS.
+                      {t("Ошибка: {error}. Сайт может запрещать CORS.", { error: it.error ?? "" })}
                     </span>
                     <a href={it.url} target="_blank" rel="noreferrer">
-                      Открыть напрямую <ExternalLink size={12} />
+                      {t("Открыть напрямую")} <ExternalLink size={12} />
                     </a>
                   </div>
                 )}
@@ -475,20 +478,20 @@ export default function PrismApp() {
               <div className="pr-actions">
                 {it.status === "downloading" && (
                   <>
-                    <button title="Пауза" onClick={() => pause(it.id)}>
+                    <button title={t("Пауза")} onClick={() => pause(it.id)}>
                       <Pause size={15} />
                     </button>
-                    <button title="Отменить" onClick={() => cancel(it.id)}>
+                    <button title={t("Отменить загрузку")} onClick={() => cancel(it.id)}>
                       <X size={15} />
                     </button>
                   </>
                 )}
                 {it.status === "paused" && (
                   <>
-                    <button title="Продолжить" onClick={() => resume(it)}>
+                    <button title={t("Продолжить загрузку")} onClick={() => resume(it)}>
                       <Play size={15} />
                     </button>
-                    <button title="Отменить" onClick={() => cancel(it.id)}>
+                    <button title={t("Отменить загрузку")} onClick={() => cancel(it.id)}>
                       <X size={15} />
                     </button>
                   </>
@@ -498,12 +501,12 @@ export default function PrismApp() {
                   it.status === "canceled") && (
                   <>
                     <button
-                      title={it.status === "done" ? "Скачать снова" : "Повторить"}
+                      title={it.status === "done" ? t("Скачать снова") : t("Повторить")}
                       onClick={() => retry(it)}
                     >
                       <RotateCcw size={15} />
                     </button>
-                    <button title="Удалить из списка" onClick={() => remove(it.id)}>
+                    <button title={t("Удалить из списка")} onClick={() => remove(it.id)}>
                       <Trash2 size={15} />
                     </button>
                   </>

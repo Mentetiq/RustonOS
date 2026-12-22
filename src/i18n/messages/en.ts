@@ -1,0 +1,215 @@
+import enApps from "./en-apps";
+
+const enCore: Record<string, string> = {
+  // Window / document meta
+  "RustonOS — Рабочий стол": "RustonOS — Desktop",
+  "RustonOS v0.1 · Рабочий стол готов": "RustonOS v0.1 · Desktop ready",
+  "Добро пожаловать в RustonOS!": "Welcome to RustonOS!",
+  "RustonOS настроен. Добро пожаловать!": "RustonOS is ready. Welcome!",
+  "Добро пожаловать.md": "Welcome.md",
+  "# RustonOS\nFast. Native. Intelligent.\n\nОткройте Rustic AI сочетанием Super + Space.\nЗаметки сохраняются в этом браузере.":
+    "# RustonOS\nFast. Native. Intelligent.\n\nOpen Rustic AI with Super + Space.\nNotes are saved in this browser.",
+
+  // App names
+  "Rustic Files": "Rustic Files",
+  "Rustic Browser": "Rustic Browser",
+  "Rustic Terminal": "Rustic Terminal",
+  "Rustic AI": "Rustic AI",
+  "Rustic Code": "Rustic Code",
+  "Rustic Notes": "Rustic Notes",
+  "Rustic Music": "Rustic Music",
+  "Rustic Store": "Rustic Store",
+  "Ruston Settings": "Ruston Settings",
+  "Калькулятор": "Calculator",
+  "Часы": "Clock",
+  "Rustic Monitor": "Rustic Monitor",
+  "Rustic Gallery": "Rustic Gallery",
+  "Календарь": "Calendar",
+  "Rustic Media": "Rustic Media",
+  "Rustic Paint": "Rustic Paint",
+  "Clipboard": "Clipboard",
+  "Rustic Vault": "Rustic Vault",
+  "Archive": "Archive",
+  "Screenshot": "Screenshot",
+  "Argus": "Argus",
+  "Prism": "Prism",
+  "rustyfiles": "rustyfiles",
+  "Поиск": "Search",
+  "Скачать ZIP": "Download ZIP",
+
+  // App descriptions
+  "Файлы, документы и корзина": "Files, documents and trash",
+  "Интернет и стартовая страница Rustyard": "Web and the Rustyard start page",
+  "Rustic Store × Rustyard: каталог приложений": "Rustic Store × Rustyard: app catalog",
+  "Персонализация, язык и набор приложений": "Personalization, language and app set",
+  "Командная оболочка с базовыми командами": "Command shell with basic commands",
+  "Открытые окна и сведения о системе": "Open windows and system details",
+  "Ассистент, команды и локальная Ollama": "Assistant, commands and local Ollama",
+  "Редактор кода с подсветкой и экспортом": "Code editor with highlighting and export",
+  "Заметки и текстовые документы": "Notes and text documents",
+  "Месяц, неделя и события": "Month, week and events",
+  "Быстрые вычисления": "Quick calculations",
+  "Часы, дата и секунды": "Time, date and seconds",
+  "ZIP-архивы: создать и открыть": "ZIP archives: create and open",
+  "История буфера обмена": "Clipboard history",
+  "Хранилище паролей с шифрованием": "Encrypted password vault",
+  "Снимок и запись экрана": "Screenshot and screen recording",
+  "Музыкальный плеер с плейлистом": "Music player with a playlist",
+  "Обои и изображения": "Wallpapers and images",
+  "Видеоплеер с плейлистом": "Video player with a playlist",
+  "Рисование на холсте и экспорт PNG": "Canvas painting and PNG export",
+  "Диспетчер задач из Rustyard": "Task manager from Rustyard",
+  "Менеджер загрузок из Rustyard": "Download manager from Rustyard",
+  "Файловый менеджер из Rustyard": "File manager from Rustyard",
+
+  // Categories / presets
+  "Система": "System",
+  "Работа и учёба": "Work & study",
+  "Творчество и медиа": "Creative & media",
+  "Минимум": "Minimal",
+  "Только самое нужное": "Just the essentials",
+  "Комфорт": "Comfort",
+  "Работа, творчество и помощник": "Work, creative apps and an assistant",
+  "Всё": "Everything",
+  "Все 23 приложения": "All 23 apps",
+  "Свой набор": "Custom set",
+  "Базовое": "Essential",
+  "Эти приложения нужны для работы системы и всегда установлены.":
+    "These apps keep the system running and are always installed.",
+
+  // Search keywords (source strings from App.tsx)
+  "файлы документы проводник": "files documents explorer",
+  "браузер интернет сайт": "browser internet web site",
+  "настройки параметры": "settings preferences options",
+  "музыка плеер аудио": "music player audio",
+  "заметки блокнот": "notes notepad",
+  "терминал консоль командная строка": "terminal console command line",
+  "магазин приложения": "store apps shop",
+  "ии ассистент помощник": "ai assistant helper",
+  "часы будильник таймер": "clock alarm timer",
+  "монитор диспетчер задач производительность": "monitor task manager performance",
+  "галерея обои изображения фото": "gallery wallpapers images photos",
+  "медиа видео плеер кино фильм": "media video player movie film",
+  "рисование графика редактор холст": "drawing graphics editor canvas paint",
+  "буфер обмена история": "clipboard history",
+  "пароли хранилище сейф": "passwords vault safe",
+  "архив архивы zip распаковка": "archive archives zip unpack",
+  "скриншот снимок экрана запись": "screenshot screen capture recording",
+  "диспетчер задач процессы производительность task manager":
+    "task manager processes performance",
+  "загрузки менеджер загрузок скачивание download manager idm":
+    "downloads download manager downloading",
+  "файловый менеджер проводник файлы file manager": "file manager explorer files",
+  "поиск найти": "search find",
+  "скачать исходники проекта": "download project sources",
+
+  // Shell
+  "Рабочий стол": "Desktop",
+  "Рабочий стол {n}": "Desktop {n}",
+  "Приложения": "Apps",
+  "Поиск приложений и файлов": "Search apps and files",
+  "Ничего не найдено": "Nothing found",
+  "Быстрые настройки": "Quick settings",
+  "Тёмная тема": "Dark theme",
+  "Светлая тема": "Light theme",
+  "Все настройки": "All settings",
+  "Уведомления": "Notifications",
+  "Очистить": "Clear",
+  "Нет уведомлений": "No notifications",
+  "Настроить рабочий стол": "Customize desktop",
+  "Полный экран": "Full screen",
+  "Полный экран недоступен": "Full screen is unavailable",
+  "Свернуть": "Minimize",
+  "Развернуть": "Maximize",
+  "Закрыть": "Close",
+  "Домашняя": "Home",
+  "Документы": "Documents",
+  "Корзина": "Trash",
+  "Приложение «{name}» не установлено. Добавьте его в настройки или Rustic Store.":
+    "“{name}” is not installed. Add it in Settings or Rustic Store.",
+  "Приложение «{name}» не установлено. Добавьте его в настройках или Rustic Store.":
+    "“{name}” is not installed. Add it in Settings or Rustic Store.",
+
+  // Welcome
+  "Настройка системы": "System setup",
+  "Язык": "Language",
+  "Тема": "Theme",
+  "Готово": "Done",
+  "Шаг {n} из {total}": "Step {n} of {total}",
+  "Назад": "Back",
+  "Продолжить": "Continue",
+  "Установить и войти": "Install and sign in",
+  "Войти в RustonOS": "Enter RustonOS",
+  "Отмена": "Cancel",
+  "Закрыть настройку": "Close setup",
+
+  "Выберите язык системы": "Choose your system language",
+  "Интерфейс, даты и приложения переведутся сразу. Язык можно сменить позже в настройках.":
+    "The interface, dates and apps switch instantly. You can change the language later in Settings.",
+  "Найти язык": "Find a language",
+  "Язык не найден": "No language found",
+
+  "Что установить?": "What should we install?",
+  "Отметьте приложения, которые нужны с первого дня. Остальные можно добавить позже в настройках или Rustic Store.":
+    "Pick the apps you need from day one. You can add the rest later in Settings or Rustic Store.",
+  "Выбрано: {n} из {total}": "Selected: {n} of {total}",
+  "Приложений: {n}": "Apps: {n}",
+
+  "Выберите тему": "Choose a theme",
+  "Оформление применяется сразу. Позже тему можно переключить в быстрых настройках.":
+    "The look changes instantly. You can switch the theme later in Quick settings.",
+  "Тёмная": "Dark",
+  "Светлая": "Light",
+  "Тихий вечер, глубокие тени и тёплые блики заката.":
+    "A quiet evening, deep shadows and warm sunset glints.",
+  "Тёплый рассвет, мягкое стекло и чистые светлые поверхности.":
+    "A warm dawn, soft glass and bright, airy surfaces.",
+
+  "Всё готово": "All set",
+  "RustonOS настроен. Рабочий стол уже ждёт вас.":
+    "RustonOS is set up. Your desktop is waiting.",
+  "Набор приложений и язык можно изменить в Ruston Settings.":
+    "You can change the app set and language in Ruston Settings.",
+  "Нажмите Enter, чтобы войти": "Press Enter to continue",
+  "Предпросмотр рабочего стола": "Desktop preview",
+  "Ваша система, как вам нравится.": "Your system, your way.",
+  "Готово к работе": "Ready to go",
+  "Приложения и язык": "Apps & language",
+
+  // Settings additions
+  "Язык системы": "System language",
+  "Набор приложений": "App set",
+  "Установлено приложений: {n} из {total}": "Installed apps: {n} of {total}",
+  "Изменить набор": "Change app set",
+  "Пройти приветствие заново": "Run the welcome setup again",
+  "Персонализация": "Personalization",
+  "Живые обои": "Live wallpaper",
+  "Размер значков": "Icon size",
+  "Локальный сервер localhost:11434. Оставьте пустым для режима команд.":
+    "Local server at localhost:11434. Leave empty for command mode.",
+  "Имя установленной модели": "Installed model name",
+  "Скачать ZIP проекта": "Download project ZIP",
+  "Настройки применены.": "Settings applied.",
+  "Трей": "Tray",
+  "Громкость": "Volume",
+  "Батарея": "Battery",
+
+  "Ядра CPU": "CPU cores",
+  "Память": "Memory",
+  "МБ": "MB",
+  "Диск": "Disk",
+  "в сети": "online",
+  "Сегодня": "Today",
+  "Окна": "Windows",
+  "Скрытые значки": "Hidden icons",
+  "Свернуть всё": "Minimize all",
+  "Новое уведомление": "New notification",
+  "Приватный режим": "Private mode",
+  "Содержимое скрыто. Нажмите, чтобы вернуться.": "Content hidden. Click to show.",
+  "Выйти": "Exit",
+  "Открыть Ruston Settings": "Open Ruston Settings",
+};
+
+const en: Record<string, string> = { ...enCore, ...enApps };
+
+export default en;

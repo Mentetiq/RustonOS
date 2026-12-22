@@ -45,7 +45,9 @@ import {
 } from "lucide-react";
 import { unzipSync, zipSync } from "fflate";
 import { saved, useOS, type Doc } from "./App";
-import { names, ids, Star, Icon, type Id } from "./icons";
+import { ids, Star, Icon, type Id } from "./icons";
+import { CATALOG_IDS } from "./appCatalog";
+import { useI18n } from "./i18n";
 import {
   CLIP_EVENT,
   clearClips,
@@ -61,16 +63,11 @@ import PrismApp from "./prism";
 import ArgusApp from "./argus";
 import RustyFilesApp from "./rustyfiles";
 import RustyardHome from "./rustyardHome";
+import ClockApp from "./clock/ClockApp";
+import SettingsApp from "./settings/SettingsApp";
 
 const te = new TextEncoder();
 const td = new TextDecoder();
-const stamp = (t: number) =>
-  new Date(t).toLocaleString("ru", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
 const actions = [
   ["Организовать файлы", FolderOpen, "#ffb562", "files"],
   ["Написать код", CodeXml, "#aa9afe", "code"],
@@ -80,7 +77,8 @@ const actions = [
   ["Открыть сайт", Globe, "#78ceff", "browser"],
 ] as const;
 function AI() {
-  const { open, opt, change, notify, docs, run } = useOS(),
+  const { open, opt, change, notify, docs, run, appNames } = useOS(),
+    { t, info, formatDate } = useI18n(),
     [text, set] = useState(""),
     [log, write] = useState<string[]>([]),
     [busy, wait] = useState(false),
@@ -90,6 +88,14 @@ function AI() {
   useEffect(() => {
     history.current?.scrollTo(0, history.current.scrollHeight);
   }, [log, busy]);
+
+  /** Localized trigger words for an intent, stored as a comma-separated list per locale. */
+  const words = (key: string) =>
+    t(`__intent.${key}`)
+      .toLowerCase()
+      .split(/[,，、]/)
+      .map((w) => w.trim())
+      .filter(Boolean);
   async function send(s: string) {
     s = s.trim();
     if (!s || busy) return;
@@ -97,66 +103,44 @@ function AI() {
     const q = s.toLowerCase();
     let answer = "";
     const app =
-      ids.find((id) => q.includes(id) || q.includes(names[id].toLowerCase())) ||
-      (Object.entries({
-        термин: "terminal",
-        брауз: "browser",
-        кальк: "calculator",
-        настро: "settings",
-        музык: "music",
-        файл: "files",
-        документ: "files",
-        замет: "notes",
-        кален: "calendar",
-        час: "clock",
-        код: "code",
-        монитор: "monitor",
-        магазин: "store",
-        галере: "gallery",
-        видео: "media",
-        кино: "media",
-        плеер: "media",
-        рис: "paint",
-        холст: "paint",
-        буфер: "clipboard",
-        парол: "vault",
-        сейф: "vault",
-        архив: "archive",
-        скрин: "screenshot",
-        запис: "screenshot",
-        аргус: "argus",
-        диспетчер: "argus",
-        призм: "prism",
-        загруз: "prism",
-        проводник: "rustyfiles",
-        растифайлс: "rustyfiles",
-      }).find(([k]) => q.includes(k))?.[1] as Id | undefined);
-    if (/^(найди|поиск|найти)/.test(q)) {
-      open("search", s.replace(/^\S+\s*(документ|файл)?\s*/i, ""));
+      (CATALOG_IDS.find(
+        (id) => q.includes(id) || q.includes(appNames[id].toLowerCase()),
+      ) as Id | undefined) ||
+      (CATALOG_IDS.find((id) => words(id).some((w) => q.includes(w))) as
+        | Id
+        | undefined);
+    const hasWord = (key: string) => words(key).some((w) => q.includes(w));
+    const startsWithWord = (key: string) => words(key).some((w) => q.startsWith(w));
+    if (hasWord("search") && startsWithWord("search")) {
+      open("search", s.split(/\s+/).slice(1).join(" "));
       return;
     }
-    if (/тем[уа]/.test(q) && /(светл|тёмн|темн|смени)/.test(q)) {
+    if (hasWord("theme")) {
+      const wantLight = hasWord("light");
+      const wantDark = hasWord("dark");
       change({
-        light: q.includes("светл") || (q.includes("смени") && !opt.light),
+        light: wantLight && !wantDark ? true : wantDark && !wantLight ? false : !opt.light,
       });
-      answer = "Тема изменена.";
-    } else if (/систем|нагруз/.test(q))
-      answer = `Открыто приложений: ${run.length}. Документов: ${docs.filter((d) => !d.trash).length}. Логических ядер доступно браузеру: ${navigator.hardwareConcurrency}. Для подробностей откройте Rustic Monitor.`;
+      answer = t("Тема изменена.");
+    } else if (hasWord("system"))
+      answer = t(
+        "Открыто приложений: {apps}. Документов: {docs}. Логических ядер доступно браузеру: {cores}. Для подробностей откройте Rustic Monitor.",
+        {
+          apps: run.length,
+          docs: docs.filter((d) => !d.trash).length,
+          cores: navigator.hardwareConcurrency,
+        },
+      );
     else if (
-      /^(откр|запус|созда|покаж)/.test(q) &&
+      hasWord("open") &&
       q.match(/https?:\/\/|\.[a-z]{2,}/)
     ) {
       open("browser", s.split(" ").pop());
       return;
-    } else if (
-      app &&
-      app !== "ai" &&
-      app !== "zip" &&
-      (/^(откр|запус|созда|покаж|организ)/.test(q) || q.split(" ").length === 1)
-    ) {
-      open(app, app === "notes" && q.startsWith("созда") ? "new" : undefined);
+    } else if (app && app !== "ai") {
+      open(app, app === "notes" && hasWord("new") ? "new" : undefined);
       return;
-    } else if (/время|дата/.test(q)) answer = new Date().toLocaleString("ru");
+    } else if (hasWord("time")) answer = formatDate(new Date(), { dateStyle: "medium", timeStyle: "short" });
     else if (model) {
       wait(true);
       write([...log, s]);
@@ -176,25 +160,27 @@ function AI() {
         });
         answer = (await res.json()).message.content;
       } catch {
-        answer =
-          "Нет ответа от Ollama. Проверьте имя модели, запуск локального сервера и разрешение доступа из браузера.";
+        answer = t(
+          "Нет ответа от Ollama. Проверьте имя модели, запуск локального сервера и разрешение доступа из браузера.",
+        );
       }
       wait(false);
     } else
-      answer =
-        "Я могу открыть приложение, найти файл, сменить тему или проверить систему. Например: «Открой терминал» или «Найди main». Для свободного диалога укажите модель Ollama в настройках.";
+      answer = t(
+        "Я могу открыть приложение, найти файл, сменить тему или проверить систему. Например: «Открой терминал» или «Найди main». Для свободного диалога укажите модель Ollama в настройках.",
+      );
     write([...log, s, answer]);
   }
   function voice() {
     const Rec =
       (window as any).SpeechRecognition ||
       (window as any).webkitSpeechRecognition;
-    if (!Rec) return notify("Браузер не поддерживает распознавание речи");
+    if (!Rec) return notify(t("Браузер не поддерживает распознавание речи"));
     const r = new Rec();
-    r.lang = "ru-RU";
+    r.lang = info.speech;
     r.onresult = (e: any) => set(e.results[0][0].transcript);
     r.onerror = () =>
-      notify("Не удалось распознать речь. Проверьте доступ к микрофону.");
+      notify(t("Не удалось распознать речь. Проверьте доступ к микрофону."));
     r.onend = () => listen(false);
     listen(true);
     r.start();
@@ -206,7 +192,7 @@ function AI() {
           <div className="spark">
             <Star />
           </div>
-          <h1>Чем могу помочь?</h1>
+          <h1>{t("Чем могу помочь?")}</h1>
           <div className="actions">
             {actions.map(([s, I, color, id]) => (
               <button
@@ -223,7 +209,7 @@ function AI() {
                 }
               >
                 <I size={19} color={color} />
-                {s}
+                {t(s)}
               </button>
             ))}
           </div>
@@ -231,12 +217,12 @@ function AI() {
       ) : (
         <div ref={history} className="chat">
           <button disabled={busy} onClick={() => write([])}>
-            + Новый диалог
+            + {t("Новый диалог")}
           </button>
           {log.map((t, i) => (
             <p key={i}>{t}</p>
           ))}
-          {busy && "Думаю…"}
+          {busy && t("Думаю…")}
         </div>
       )}
       <form
@@ -249,24 +235,24 @@ function AI() {
         <input
           value={text}
           onChange={(e) => set(e.target.value)}
-          placeholder="Спроси что-нибудь..."
+          placeholder={t("Спроси что-нибудь...")}
         />
         <button
           type="button"
           disabled={listening}
-          title="Голосовой ввод"
+          title={t("Голосовой ввод")}
           onClick={voice}
         >
           <Mic size={20} color={listening ? "orange" : "currentColor"} />
         </button>
-        <button className="send" disabled={busy} aria-label="Отправить">
+        <button className="send" disabled={busy} aria-label={t("Отправить")}>
           <ArrowUp size={21} />
         </button>
       </form>
       <footer>
         <button onClick={() => open("settings")}>
           <i />
-          {model ? "Ollama · " + model : "Локальный режим"}
+          {model ? "Ollama · " + model : t("Локальный режим")}
         </button>
         <span />
         <kbd>Super</kbd> + <kbd>Space</kbd>
@@ -276,6 +262,7 @@ function AI() {
 }
 function Files({ arg }: { arg?: string }) {
   const { docs, open, update } = useOS(),
+    { t } = useI18n(),
     [dir, go] = useState(arg || "Домашняя"),
     [q, set] = useState("");
   const trash = dir === "Корзина",
@@ -292,21 +279,21 @@ function Files({ arg }: { arg?: string }) {
             className={dir === n ? "selected" : ""}
             onClick={() => (n === "Изображения" ? open("gallery") : go(n))}
           >
-            {n}
+            {t(n)}
           </button>
         ))}
       </div>
       <div className="pane">
         <div className="row">
           <input
-            placeholder="Поиск файлов"
+            placeholder={t("Поиск файлов")}
             value={q}
             onChange={(e) => set(e.target.value)}
           />
           {!trash && (
             <button onClick={() => open("notes", "new")}>
               <Plus />
-              Создать
+              {t("Создать")}
             </button>
           )}
         </div>
@@ -314,11 +301,11 @@ function Files({ arg }: { arg?: string }) {
           <>
             <button onClick={() => go("Документы")}>
               <FolderOpen color="skyblue" />
-              Документы
+              {t("Документы")}
             </button>
             <button onClick={() => open("gallery")}>
               <FolderOpen color="skyblue" />
-              Изображения
+              {t("Изображения")}
             </button>
           </>
         )}
@@ -342,15 +329,15 @@ function Files({ arg }: { arg?: string }) {
                   )
                 }
               >
-                Вернуть
+                {t("Вернуть")}
               </button>
             )}
             <button
-              title="Удалить"
+              title={t("Удалить")}
               onClick={() => {
                 if (
                   confirm(
-                    trash ? "Удалить файл навсегда?" : "Переместить в корзину?",
+                    t(trash ? "Удалить файл навсегда?" : "Переместить в корзину?"),
                   )
                 )
                   update(
@@ -364,13 +351,14 @@ function Files({ arg }: { arg?: string }) {
             </button>
           </div>
         ))}
-        {!list.length && "Файлов нет"}
+        {!list.length && t("Файлов нет")}
       </div>
     </div>
   );
 }
 function Editor({ arg, code }: { arg?: string; code: boolean }) {
   const { docs, update, open, notify } = useOS();
+  const { t } = useI18n();
   const group = docs.filter((d) => !d.trash && d.name.endsWith(".rs") === code);
   const [doc, choose] = useState<Doc | undefined>(() =>
     arg ? group.find((d) => d.name === arg) : group[0],
@@ -385,20 +373,21 @@ function Editor({ arg, code }: { arg?: string; code: boolean }) {
     show(false);
   }
   function save() {
-    let n = name.trim() || (code ? "code" : "Заметка " + (docs.length + 1));
+    let n =
+      name.trim() || (code ? "code" : t("Заметка {n}", { n: docs.length + 1 }));
     if (!n.includes(".")) n += code ? ".rs" : ".md";
     if (docs.some((d) => d.name === n && d.name !== doc?.name))
-      return notify("Это имя уже занято");
+      return notify(t("Это имя уже занято"));
     const entry = { text, name: n };
     update([...docs.filter((d) => d.name !== doc?.name), entry]);
     pick(entry);
-    notify("Сохранено: " + n);
+    notify(t("Сохранено: {name}", { name: n }));
   }
   return (
     <div className="box two">
       <div className="side">
         <button onClick={() => pick()}>
-          <Plus /> Новый
+          <Plus /> {t("Новый")}
         </button>
         {group.map((d) => (
           <button key={d.name} onClick={() => pick(d)}>
@@ -411,14 +400,14 @@ function Editor({ arg, code }: { arg?: string; code: boolean }) {
           <input
             value={name}
             onChange={(e) => title(e.target.value)}
-            placeholder="Имя файла"
+            placeholder={t("Имя файла")}
           />
           {!code && (
             <button onClick={() => show(!preview)}>
-              {preview ? "Правка" : "Просмотр"}
+              {preview ? t("Правка") : t("Просмотр")}
             </button>
           )}
-          <button onClick={save}>Сохранить</button>
+          <button onClick={save}>{t("Сохранить")}</button>
         </div>
         {preview ? (
           <article>
@@ -437,7 +426,7 @@ function Editor({ arg, code }: { arg?: string; code: boolean }) {
             className={code ? "mono" : ""}
             autoFocus
             value={text}
-            placeholder={code ? "fn main() { }" : "Начните писать…"}
+            placeholder={code ? "fn main() { }" : t("Начните писать…")}
             onChange={(e) => set(e.target.value)}
           />
         )}
@@ -446,7 +435,7 @@ function Editor({ arg, code }: { arg?: string; code: boolean }) {
             download={name || "text.txt"}
             href={"data:text/plain;charset=utf-8," + encodeURIComponent(text)}
           >
-            <Download size={17} /> Скачать
+            <Download size={17} /> {t("Скачать")}
           </a>
           <button onClick={() => open("ai")}>Rustic AI</button>
         </div>
@@ -455,6 +444,7 @@ function Editor({ arg, code }: { arg?: string; code: boolean }) {
   );
 }
 function Browser({ arg }: { arg?: string }) {
+  const { t } = useI18n();
   const home = "https://rustyard.store",
     normalize = (s: string) =>
       /^https?:\/\//i.test(s)
@@ -551,7 +541,7 @@ function Browser({ arg }: { arg?: string }) {
         <input value={addr} onChange={(e) => type(e.target.value)} />
         <button
           type="button"
-          title="Закладка"
+          title={t("Закладка")}
           onClick={() =>
             save(
               marks.includes(url)
@@ -567,9 +557,11 @@ function Browser({ arg }: { arg?: string }) {
         </a>
       </form>
       <div className="row text-xs">
-        <button onClick={() => show(!list)}>Закладки ({marks.length})</button>
+        <button onClick={() => show(!list)}>
+          {t("Закладки ({n})", { n: marks.length })}
+        </button>
         <a href={url} target="_blank" rel="noreferrer">
-          Сайт не встроился? Открыть отдельно ↗
+          {t("Сайт не встроился? Открыть отдельно ↗")}
         </a>
       </div>
       {list &&
@@ -593,8 +585,9 @@ function Browser({ arg }: { arg?: string }) {
 }
 function Terminal() {
   const { open, docs } = useOS(),
+    { t, formatDate } = useI18n(),
     [out, print] = useState([
-      "RustonOS · Виртуальный терминал\nВведите help для списка команд.",
+      t("RustonOS · Виртуальный терминал\nВведите help для списка команд."),
     ]),
     [line, set] = useState("");
   const ref = useRef<HTMLDivElement>(null);
@@ -615,12 +608,12 @@ function Terminal() {
             s = args.join(" "),
             files = docs.filter((d) => !d.trash);
           let result: Record<string, string> = {
-            help:
-              "ls · cat <файл> · date · echo · pwd · whoami · uname · clear · open <приложение>\n" +
-              ids.join(", "),
+            help: t(
+              "ls · cat <файл> · date · echo · pwd · whoami · uname · clear · open <приложение>\n",
+            ) + ids.join(", "),
             ls: files.map((d) => d.name).join("  "),
-            cat: files.find((d) => d.name === s)?.text ?? "Файл не найден",
-            date: new Date().toLocaleString("ru"),
+            cat: files.find((d) => d.name === s)?.text ?? t("Файл не найден"),
+            date: formatDate(new Date(), { dateStyle: "medium", timeStyle: "medium" }),
             echo: s,
             pwd: "/home/rustic",
             whoami: "rustic",
@@ -628,7 +621,7 @@ function Terminal() {
           };
           if (cmd === "open" && ids.includes(s as Id)) {
             open(s as Id);
-            result.open = "Открыто: " + s;
+            result.open = t("Открыто: {name}", { name: s });
           }
           print(
             cmd === "clear"
@@ -636,7 +629,7 @@ function Terminal() {
               : [
                   ...out,
                   "rustic ~ $ " + line,
-                  result[cmd] ?? "Неизвестная команда. Введите help",
+                  result[cmd] ?? t("Неизвестная команда. Введите help"),
                 ],
           );
           set("");
@@ -696,45 +689,59 @@ function Calculator() {
 }
 function Calendar() {
   const { now } = useOS(),
+    { info, formatDate } = useI18n(),
     [offset, shift] = useState(0),
     first = new Date(now.getFullYear(), now.getMonth() + offset, 1),
     last = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0);
+  let weekStart = 1;
+  try {
+    const loc = new Intl.Locale(info.intl) as unknown as {
+      weekInfo?: { firstDay: number };
+      getWeekInfo?: () => { firstDay: number };
+    };
+    weekStart = (loc.weekInfo ?? loc.getWeekInfo?.())?.firstDay ?? 1;
+  } catch {
+    weekStart = 1;
+  }
+  const start = weekStart % 7;
+  const lead = (first.getDay() - start + 7) % 7;
+  const weekdays = Array.from({ length: 7 }, (_, i) =>
+    formatDate(new Date(2023, 0, 1 + ((start + i) % 7)), { weekday: "short" }),
+  );
   return (
     <div className="box cal">
       <div className="row">
         <button onClick={() => shift(offset - 1)}>
-          <ArrowLeft />
+          <ArrowLeft className="rtl-flip" />
         </button>
         <button onClick={() => shift(0)}>
-          {first.toLocaleDateString("ru", { year: "numeric", month: "long" })}
+          {formatDate(first, { year: "numeric", month: "long" })}
         </button>
         <button onClick={() => shift(offset + 1)}>
-          <ArrowRight />
+          <ArrowRight className="rtl-flip" />
         </button>
       </div>
-      {"Пн Вт Ср Чт Пт Сб Вс".split(" ").map((s) => (
-        <b key={s}>{s}</b>
+      {weekdays.map((s, i) => (
+        <b key={i}>{s}</b>
       ))}
-      {Array.from(
-        { length: last.getDate() + ((first.getDay() + 6) % 7) },
-        (_, i) => {
-          const d = i + 1 - ((first.getDay() + 6) % 7);
-          return (
-            <span
-              key={i}
-              className={d === now.getDate() && !offset ? "selected" : ""}
-            >
-              {d > 0 ? d : ""}
-            </span>
-          );
-        },
-      )}
+      {Array.from({ length: last.getDate() + lead }, (_, i) => {
+        const d = i + 1 - lead;
+        return (
+          <span
+            key={i}
+            className={d === now.getDate() && !offset ? "selected" : ""}
+          >
+            {d > 0 ? d : ""}
+          </span>
+        );
+      })}
     </div>
   );
 }
 function Music() {
+  const { t } = useI18n();
   const [src, set] = useState(""),
-    [name, title] = useState("Выберите аудиофайл"),
+    [name, title] = useState(t("Выберите аудиофайл")),
     { opt } = useOS(),
     audio = useRef<HTMLAudioElement>(null);
   useEffect(() => {
@@ -763,6 +770,7 @@ function Music() {
 /* ───────────── Rustic Media ───────────── */
 function MediaPlayer() {
   const { opt } = useOS();
+  const { t } = useI18n();
   const [list, setList] = useState<{ name: string; url: string }[]>([]);
   const [cur, setCur] = useState(0);
   const video = useRef<HTMLVideoElement>(null);
@@ -796,7 +804,7 @@ function MediaPlayer() {
                 setCur((cur - 1 + list.length) % list.length)
               }
             >
-              <ArrowLeft size={16} /> Пред.
+              <ArrowLeft size={16} className="rtl-flip" /> {t("Пред.")}
             </button>
             <b className="media-name" title={item.name}>
               {item.name}
@@ -805,7 +813,7 @@ function MediaPlayer() {
               disabled={list.length < 2}
               onClick={() => setCur((cur + 1) % list.length)}
             >
-              След. <ArrowRight size={16} />
+              {t("След.")} <ArrowRight size={16} className="rtl-flip" />
             </button>
           </div>
         </>
@@ -817,16 +825,15 @@ function MediaPlayer() {
           >
             <Clapperboard size="62%" />
           </span>
-          <h3>Видеоплеер</h3>
+          <h3>{t("Видеоплеер")}</h3>
           <p className="media-hint">
-            Выберите один или несколько видеофайлов — они останутся на этом
-            устройстве.
+            {t("Выберите один или несколько видеофайлов — они останутся на этом устройстве.")}
           </p>
         </>
       )}
       <label className="btnlike">
         <Video size={17} />
-        {item ? "Добавить видео" : "Открыть видео"}
+        {item ? t("Добавить видео") : t("Открыть видео")}
         <input
           className="filein"
           type="file"
@@ -877,6 +884,7 @@ const paintPalette = [
 ];
 function Paint() {
   const { notify } = useOS();
+  const { t } = useI18n();
   const canvas = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
   const last = useRef({ x: 0, y: 0 });
@@ -948,13 +956,13 @@ function Paint() {
     snapshot();
     ctx.fillStyle = "#ffffff";
     ctx.fillRect(0, 0, c.width, c.height);
-    notify("Холст очищен");
+    notify(t("Холст очищен"));
   }
   function save() {
     canvas.current!.toBlob((b) => {
       if (!b) return;
       downloadBlob("rustonos-paint-" + Date.now() + ".png", b);
-      notify("Рисунок сохранён в PNG");
+      notify(t("Рисунок сохранён в PNG"));
     }, "image/png");
   }
   return (
@@ -964,19 +972,19 @@ function Paint() {
           className={tool === "brush" ? "selected" : ""}
           onClick={() => setTool("brush")}
         >
-          <Brush size={16} /> Кисть
+          <Brush size={16} /> {t("Кисть")}
         </button>
         <button
           className={tool === "eraser" ? "selected" : ""}
           onClick={() => setTool("eraser")}
         >
-          <Eraser size={16} /> Ластик
+          <Eraser size={16} /> {t("Ластик")}
         </button>
         <input
           type="color"
           value={color}
-          title="Свой цвет"
-          aria-label="Свой цвет"
+          title={t("Свой цвет")}
+          aria-label={t("Свой цвет")}
           onChange={(e) => {
             setColor(e.target.value);
             setTool("brush");
@@ -988,7 +996,7 @@ function Paint() {
               key={p}
               style={{ background: p }}
               title={p}
-              aria-label={"Цвет " + p}
+              aria-label={t("Цвет {color}", { color: p })}
               onClick={() => {
                 setColor(p);
                 setTool("brush");
@@ -996,7 +1004,7 @@ function Paint() {
             />
           ))}
         </div>
-        <label className="paint-size" title="Толщина кисти">
+        <label className="paint-size" title={t("Толщина кисти")}>
           <Circle size={Math.min(22, Math.max(8, width))} />
           <input
             type="range"
@@ -1008,10 +1016,10 @@ function Paint() {
         </label>
         <div className="grow" />
         <button disabled={!steps} onClick={undo}>
-          <Undo2 size={16} /> Отменить
+          <Undo2 size={16} /> {t("Отменить")}
         </button>
         <button onClick={clear}>
-          <Trash2 size={16} /> Очистить
+          <Trash2 size={16} /> {t("Очистить")}
         </button>
         <button onClick={save}>
           <Download size={16} /> PNG
@@ -1034,6 +1042,7 @@ function Paint() {
 /* ───────────── Clipboard ───────────── */
 function ClipboardApp() {
   const { notify } = useOS();
+  const { t, formatDate } = useI18n();
   const [items, setItems] = useState<ClipItem[]>(readClips);
   const [q, setQ] = useState("");
   useEffect(() => {
@@ -1047,58 +1056,68 @@ function ClipboardApp() {
   async function fromSystem() {
     try {
       if (!navigator.clipboard?.readText) throw new Error("no api");
-      const t = await navigator.clipboard.readText();
-      if (!t.trim()) return notify("Буфер обмена пуст");
-      rememberClip(t);
-      notify("Текст добавлен из буфера");
+      const txt = await navigator.clipboard.readText();
+      if (!txt.trim()) return notify(t("Буфер обмена пуст"));
+      rememberClip(txt);
+      notify(t("Текст добавлен из буфера"));
     } catch {
-      notify("Браузер не дал прочитать буфер обмена");
+      notify(t("Браузер не дал прочитать буфер обмена"));
     }
   }
-  async function copy(t: string) {
-    notify((await copyText(t)) ? "Скопировано в буфер" : "Не удалось скопировать");
+  async function copy(txt: string) {
+    notify(
+      (await copyText(txt))
+        ? t("Скопировано в буфер")
+        : t("Не удалось скопировать"),
+    );
   }
+  const stamp = (value: number) =>
+    formatDate(value, {
+      day: "numeric",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   return (
     <div className="box clipapp">
-      <h2>Clipboard</h2>
+      <h2>{t("Clipboard")}</h2>
       <p className="sub">
-        Всё, что вы копируете внутри RustonOS, попадает в эту историю. Данные
-        хранятся только в этом браузере.
+        {t("Всё, что вы копируете внутри RustonOS, попадает в эту историю. Данные хранятся только в этом браузере.")}
       </p>
       <div className="clip-tools">
         <input
           className="clip-search"
-          placeholder="Поиск по истории"
+          placeholder={t("Поиск по истории")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
         <button onClick={fromSystem}>
-          <ClipboardPaste size={16} /> Из буфера
+          <ClipboardPaste size={16} /> {t("Из буфера")}
         </button>
         <button
           disabled={!items.length}
           onClick={() => {
-            if (confirm("Очистить всю историю буфера обмена?")) {
+            if (confirm(t("Очистить всю историю буфера обмена?"))) {
               clearClips();
-              notify("История очищена");
+              notify(t("История очищена"));
             }
           }}
         >
-          <Trash2 size={16} /> Очистить
+          <Trash2 size={16} /> {t("Очистить")}
         </button>
       </div>
       {shown.map((i) => (
         <div className="clip" key={i.id}>
           <div className="clip-head">
             <span>
-              {stamp(i.at)} · {i.text.length} симв.
+              {stamp(i.at)} · {i.text.length} {t("симв.")}
             </span>
             <span className="clip-actions">
-              <button title="Скопировать" onClick={() => copy(i.text)}>
+              <button title={t("Скопировать")} onClick={() => copy(i.text)}>
                 <Copy size={15} />
               </button>
               <button
-                title="Удалить"
+                title={t("Удалить")}
                 onClick={() =>
                   writeClips(readClips().filter((x) => x.id !== i.id))
                 }
@@ -1113,8 +1132,8 @@ function ClipboardApp() {
       {!shown.length && (
         <div className="empty">
           {items.length
-            ? "Ничего не найдено"
-            : "История пуста. Скопируйте любой текст (Ctrl+C) или нажмите «Из буфера»."}
+            ? t("Ничего не найдено")
+            : t("История пуста. Скопируйте любой текст (Ctrl+C) или нажмите «Из буфера».")}
         </div>
       )}
     </div>
@@ -1129,7 +1148,16 @@ type VEntry = {
   password: string;
   note: string;
 };
-type VaultBlob = { v: number; salt: string; iv: string; data: string };
+type VaultBlob = {
+  v: number;
+  salt: string;
+  iv: string;
+  data: string;
+  /** PBKDF2 iterations; absent in legacy 150k blobs. */
+  iterations?: number;
+};
+const VAULT_KDF_ITERATIONS = 600_000;
+const VAULT_LEGACY_ITERATIONS = 150_000;
 function b64(buf: ArrayBuffer | Uint8Array) {
   const u = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
   let s = "";
@@ -1143,7 +1171,11 @@ function unb64(s: string): Uint8Array<ArrayBuffer> {
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   return u;
 }
-async function vaultKey(password: string, salt: Uint8Array<ArrayBuffer>) {
+async function vaultKey(
+  password: string,
+  salt: Uint8Array<ArrayBuffer>,
+  iterations = VAULT_KDF_ITERATIONS,
+) {
   const base = await crypto.subtle.importKey(
     "raw",
     te.encode(password),
@@ -1152,7 +1184,7 @@ async function vaultKey(password: string, salt: Uint8Array<ArrayBuffer>) {
     ["deriveKey"],
   );
   return crypto.subtle.deriveKey(
-    { name: "PBKDF2", salt, iterations: 150000, hash: "SHA-256" },
+    { name: "PBKDF2", salt, iterations, hash: "SHA-256" },
     base,
     { name: "AES-GCM", length: 256 },
     false,
@@ -1163,6 +1195,7 @@ async function sealVault(
   entries: VEntry[],
   key: CryptoKey,
   salt: string,
+  iterations = VAULT_KDF_ITERATIONS,
 ): Promise<VaultBlob> {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const data = await crypto.subtle.encrypt(
@@ -1170,7 +1203,7 @@ async function sealVault(
     key,
     te.encode(JSON.stringify(entries)),
   );
-  return { v: 1, salt, iv: b64(iv), data: b64(data) };
+  return { v: 1, salt, iv: b64(iv), data: b64(data), iterations };
 }
 function genPassword(n = 18) {
   const chars =
@@ -1180,6 +1213,7 @@ function genPassword(n = 18) {
 }
 function Vault() {
   const { notify } = useOS();
+  const { t } = useI18n();
   const [blob, setBlob] = saved<VaultBlob | null>("rustic-vault", null);
   const [key, setKey] = useState<CryptoKey | null>(null);
   const [entries, setEntries] = useState<VEntry[]>([]);
@@ -1195,11 +1229,16 @@ function Vault() {
     if (!key || !blob) return;
     setBusy(true);
     try {
-      const nb = await sealVault(next, key, blob.salt);
+      const nb = await sealVault(
+        next,
+        key,
+        blob.salt,
+        blob.iterations ?? VAULT_LEGACY_ITERATIONS,
+      );
       setBlob(nb);
       setEntries(next);
     } catch {
-      notify("Не удалось сохранить хранилище");
+      notify(t("Не удалось сохранить хранилище"));
     } finally {
       setBusy(false);
     }
@@ -1208,9 +1247,9 @@ function Vault() {
   async function create() {
     setErr("");
     if (!hasCrypto)
-      return setErr("Шифрование доступно только на localhost или по HTTPS");
-    if (pw.length < 6) return setErr("Мастер-пароль — минимум 6 символов");
-    if (pw !== pw2) return setErr("Пароли не совпадают");
+      return setErr(t("Шифрование доступно только на localhost или по HTTPS"));
+    if (pw.length < 10) return setErr(t("Мастер-пароль — минимум 10 символов"));
+    if (pw !== pw2) return setErr(t("Пароли не совпадают"));
     setBusy(true);
     try {
       const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -1222,9 +1261,9 @@ function Vault() {
       setDraft({ id: "", service: "", login: "", password: "", note: "" });
       setPw("");
       setPw2("");
-      notify("Хранилище создано");
+      notify(t("Хранилище создано"));
     } catch {
-      setErr("Не удалось создать хранилище");
+      setErr(t("Не удалось создать хранилище"));
     } finally {
       setBusy(false);
     }
@@ -1234,11 +1273,15 @@ function Vault() {
     setErr("");
     if (!blob) return;
     if (!hasCrypto)
-      return setErr("Шифрование доступно только на localhost или по HTTPS");
-    if (!pw) return setErr("Введите мастер-пароль");
+      return setErr(t("Шифрование доступно только на localhost или по HTTPS"));
+    if (!pw) return setErr(t("Введите мастер-пароль"));
     setBusy(true);
     try {
-      const k = await vaultKey(pw, unb64(blob.salt));
+      const iterations =
+        blob.iterations === VAULT_KDF_ITERATIONS
+          ? VAULT_KDF_ITERATIONS
+          : VAULT_LEGACY_ITERATIONS;
+      let k = await vaultKey(pw, unb64(blob.salt), iterations);
       const pt = await crypto.subtle.decrypt(
         { name: "AES-GCM", iv: unb64(blob.iv) },
         k,
@@ -1246,13 +1289,25 @@ function Vault() {
       );
       const list = JSON.parse(td.decode(pt));
       if (!Array.isArray(list)) throw new Error("bad vault");
+      // Seamlessly upgrade vaults created before the 600k-iteration KDF.
+      if (iterations !== VAULT_KDF_ITERATIONS) {
+        const upgraded = await vaultKey(
+          pw,
+          unb64(blob.salt),
+          VAULT_KDF_ITERATIONS,
+        );
+        setBlob(
+          await sealVault(list, upgraded, blob.salt, VAULT_KDF_ITERATIONS),
+        );
+        k = upgraded;
+      }
       setKey(k);
       setEntries(list);
       setDraft(null);
       setPw("");
-      notify("Хранилище открыто");
+      notify(t("Хранилище открыто"));
     } catch {
-      setErr("Неверный пароль");
+      setErr(t("Неверный пароль"));
     } finally {
       setBusy(false);
     }
@@ -1283,35 +1338,35 @@ function Vault() {
           >
             <LockKeyhole size="62%" />
           </span>
-          <h2>{createMode ? "Создайте хранилище" : "Rustic Vault заблокирован"}</h2>
+          <h2>{createMode ? t("Создайте хранилище") : t("Rustic Vault заблокирован")}</h2>
           <p>
             {createMode
-              ? "Придумайте мастер-пароль. Он не сохраняется и не покидает это устройство — восстановить забытый пароль невозможно."
-              : "Введите мастер-пароль, чтобы расшифровать сохранённые пароли."}
+              ? t("Придумайте мастер-пароль. Он не сохраняется и не покидает это устройство — восстановить забытый пароль невозможно.")
+              : t("Введите мастер-пароль, чтобы расшифровать сохранённые пароли.")}
           </p>
           <input
             autoFocus
             type="password"
-            placeholder="Мастер-пароль"
+            placeholder={t("Мастер-пароль")}
             value={pw}
             onChange={(e) => setPw(e.target.value)}
           />
           {createMode && (
             <input
               type="password"
-              placeholder="Повторите пароль"
+              placeholder={t("Повторите пароль")}
               value={pw2}
               onChange={(e) => setPw2(e.target.value)}
             />
           )}
           {err && <span className="vault-err">{err}</span>}
           <button className="vault-primary" disabled={busy} type="submit">
-            {busy ? "…" : createMode ? "Создать хранилище" : "Разблокировать"}
+            {busy ? "…" : createMode ? t("Создать хранилище") : t("Разблокировать")}
           </button>
           <small>
             {createMode
-              ? "Записи шифруются в браузере (AES-256-GCM) и лежат в localStorage"
-              : "AES-256-GCM · PBKDF2-SHA256 · локально"}
+              ? t("Записи шифруются в браузере (AES-256-GCM) и лежат в localStorage")
+              : "AES-256-GCM · PBKDF2-SHA256 · " + t("локально")}
           </small>
         </form>
       </div>
@@ -1328,10 +1383,10 @@ function Vault() {
             setShow(false);
           }}
         >
-          <Plus size={16} /> Новая запись
+          <Plus size={16} /> {t("Новая запись")}
         </button>
         <button onClick={lock}>
-          <LockOpen size={16} /> Заблокировать
+          <LockOpen size={16} /> {t("Заблокировать")}
         </button>
       </div>
       <div className="vault-grid">
@@ -1348,34 +1403,34 @@ function Vault() {
               <KeyRound size={17} />
               <span>
                 <b>{e.service}</b>
-                <small>{e.login || "без логина"}</small>
+                <small>{e.login || t("без логина")}</small>
               </span>
             </button>
           ))}
-          {!entries.length && <div className="empty">Записей пока нет</div>}
+          {!entries.length && <div className="empty">{t("Записей пока нет")}</div>}
         </div>
         {draft ? (
           <div className="vault-form">
             <label>
-              Сервис
+              {t("Сервис")}
               <input
                 autoFocus
                 value={draft.service}
-                placeholder="Например, GitHub"
+                placeholder={t("Например, GitHub")}
                 onChange={(e) =>
                   setDraft({ ...draft, service: e.target.value })
                 }
               />
             </label>
             <label>
-              Логин или e-mail
+              {t("Логин или e-mail")}
               <input
                 value={draft.login}
                 onChange={(e) => setDraft({ ...draft, login: e.target.value })}
               />
             </label>
             <label>
-              Пароль
+              {t("Пароль")}
               <span className="vault-row">
                 <input
                   type={show ? "text" : "password"}
@@ -1386,14 +1441,14 @@ function Vault() {
                 />
                 <button
                   type="button"
-                  title={show ? "Скрыть" : "Показать"}
+                  title={show ? t("Скрыть") : t("Показать")}
                   onClick={() => setShow(!show)}
                 >
                   {show ? <EyeOff size={16} /> : <Eye size={16} />}
                 </button>
                 <button
                   type="button"
-                  title="Сгенерировать пароль"
+                  title={t("Сгенерировать пароль")}
                   onClick={() => {
                     setDraft({ ...draft, password: genPassword() });
                     setShow(true);
@@ -1403,13 +1458,13 @@ function Vault() {
                 </button>
                 <button
                   type="button"
-                  title="Скопировать пароль"
+                  title={t("Скопировать пароль")}
                   disabled={!draft.password}
                   onClick={async () =>
                     notify(
-                      (await copyText(draft.password))
-                        ? "Пароль скопирован"
-                        : "Не удалось скопировать",
+                      (await copyText(draft.password, { private: true }))
+                        ? t("Пароль скопирован")
+                        : t("Не удалось скопировать"),
                     )
                   }
                 >
@@ -1418,7 +1473,7 @@ function Vault() {
               </span>
             </label>
             <label>
-              Заметка
+              {t("Заметка")}
               <textarea
                 rows={2}
                 value={draft.note}
@@ -1431,7 +1486,7 @@ function Vault() {
                 disabled={busy}
                 onClick={() => {
                   if (!draft.service.trim())
-                    return notify("Укажите название сервиса");
+                    return notify(t("Укажите название сервиса"));
                   const e: VEntry = {
                     ...draft,
                     id: draft.id || uid(),
@@ -1443,45 +1498,50 @@ function Vault() {
                       : [...entries, e],
                   );
                   setDraft(e);
-                  notify("Запись сохранена");
+                  notify(t("Запись сохранена"));
                 }}
               >
-                Сохранить
+                {t("Сохранить")}
               </button>
               <div className="grow" />
               {draft.id && (
                 <button
                   disabled={busy}
                   onClick={() => {
-                    if (confirm("Удалить запись «" + draft.service + "»?")) {
+                    if (confirm(t("Удалить запись «{name}»?", { name: draft.service }))) {
                       commit(entries.filter((x) => x.id !== draft.id));
                       setDraft(null);
-                      notify("Запись удалена");
+                      notify(t("Запись удалена"));
                     }
                   }}
                 >
-                  <Trash2 size={16} /> Удалить
+                  <Trash2 size={16} /> {t("Удалить")}
                 </button>
               )}
             </div>
           </div>
         ) : (
           <div className="empty vault-empty">
-            Выберите запись слева или создайте новую.
+            {t("Выберите запись слева или создайте новую.")}
           </div>
         )}
       </div>
       <div className="vault-foot">
-        <ShieldCheck size={14} /> AES-256-GCM · PBKDF2-SHA256 · хранится только
-        в этом браузере
+        <ShieldCheck size={14} /> AES-256-GCM · PBKDF2-SHA256 ·{" "}
+        {t("хранится только в этом браузере")}
       </div>
     </div>
   );
 }
 
 /* ───────────── Archive ───────────── */
+const ARCHIVE_MAX_INPUT_BYTES = 128 * 1024 * 1024;
+const ARCHIVE_MAX_TOTAL_BYTES = 256 * 1024 * 1024;
+const ARCHIVE_MAX_ENTRIES = 5_000;
+
 function ArchiveApp() {
   const { notify } = useOS();
+  const { t } = useI18n();
   const [files, setFiles] = useState<File[]>([]);
   const [entries, setEntries] = useState<
     { name: string; size: number; data: Uint8Array }[]
@@ -1515,10 +1575,10 @@ function ArchiveApp() {
         (files.length > 1 ? "-" + files.length + "-files" : "") +
         ".zip";
       downloadBytes(base, out, "application/zip");
-      notify("ZIP готов: " + base + " · " + fmtSize(out.length));
+      notify(t("ZIP готов: {name} · {size}", { name: base, size: fmtSize(out.length) }));
       setFiles([]);
     } catch {
-      notify("Не удалось собрать архив");
+      notify(t("Не удалось собрать архив"));
     } finally {
       setBusy(false);
     }
@@ -1528,8 +1588,26 @@ function ArchiveApp() {
     if (!file) return;
     setBusy(true);
     try {
+      if (file.size > ARCHIVE_MAX_INPUT_BYTES) throw new Error("archive too large");
       const data = new Uint8Array(await file.arrayBuffer());
-      const un = unzipSync(data);
+      let entriesSeen = 0;
+      let uncompressed = 0;
+      let limitHit = false;
+      const un = unzipSync(data, {
+        filter: (entry) => {
+          entriesSeen += 1;
+          uncompressed += Math.max(0, entry.originalSize || 0);
+          if (
+            entriesSeen > ARCHIVE_MAX_ENTRIES ||
+            uncompressed > ARCHIVE_MAX_TOTAL_BYTES
+          ) {
+            limitHit = true;
+            return false;
+          }
+          return true;
+        },
+      });
+      if (limitHit) throw new Error("archive limits exceeded");
       const list = Object.entries(un)
         .filter(([name]) => !name.endsWith("/"))
         .map(([name, bytes]) => ({
@@ -1539,11 +1617,11 @@ function ArchiveApp() {
         }));
       setEntries(list);
       setArchiveName(file.name);
-      notify("В архиве файлов: " + list.length);
+      notify(t("В архиве файлов: {n}", { n: list.length }));
     } catch {
       setEntries([]);
       setArchiveName("");
-      notify("Не удалось открыть архив: файл повреждён или это не ZIP");
+      notify(t("Не удалось открыть архив: файл повреждён или это не ZIP"));
     } finally {
       setBusy(false);
     }
@@ -1556,13 +1634,13 @@ function ArchiveApp() {
       <div className="arch-grid">
         <div className="arch-card">
           <h3>
-            <Package size={18} /> Создать ZIP
+            <Package size={18} /> {t("Создать ZIP")}
           </h3>
           <small>
-            Добавьте файлы и упакуйте их в один архив. Всё происходит локально.
+            {t("Добавьте файлы и упакуйте их в один архив. Всё происходит локально.")}
           </small>
           <label className="btnlike">
-            <Plus size={16} /> Выбрать файлы
+            <Plus size={16} /> {t("Выбрать файлы")}
             <input
               className="filein"
               type="file"
@@ -1584,7 +1662,7 @@ function ArchiveApp() {
                   <span className="muted">
                     {fmtSize(f.size)}{" "}
                     <button
-                      title="Убрать"
+                      title={t("Убрать")}
                       onClick={() =>
                         setFiles(files.filter((_, j) => j !== i))
                       }
@@ -1600,20 +1678,20 @@ function ArchiveApp() {
                 onClick={build}
               >
                 <ArchiveIcon size={16} />{" "}
-                {busy ? "Упаковка…" : "Собрать и скачать ZIP"}
+                {busy ? t("Упаковка…") : t("Собрать и скачать ZIP")}
               </button>
             </div>
           )}
         </div>
         <div className="arch-card">
           <h3>
-            <ArchiveIcon size={18} /> Открыть ZIP
+            <ArchiveIcon size={18} /> {t("Открыть ZIP")}
           </h3>
           <small>
-            Посмотрите содержимое архива и скачайте нужные файлы.
+            {t("Посмотрите содержимое архива и скачайте нужные файлы.")}
           </small>
           <label className="btnlike">
-            <FolderOpen size={16} /> Открыть архив (.zip)
+            <FolderOpen size={16} /> {t("Открыть архив (.zip)")}
             <input
               className="filein"
               type="file"
@@ -1626,8 +1704,11 @@ function ArchiveApp() {
           </label>
           {archiveName && (
             <small className="muted">
-              Открыт: {archiveName} · файлов: {entries.length} ·{" "}
-              {fmtSize(total)}
+              {t("Открыт: {name} · файлов: {count} · {size}", {
+                name: archiveName,
+                count: entries.length,
+                size: fmtSize(total),
+              })}
             </small>
           )}
         </div>
@@ -1635,7 +1716,7 @@ function ArchiveApp() {
       {entries.length > 0 && (
         <>
           <div className="row">
-            <h3>Содержимое</h3>
+            <h3>{t("Содержимое")}</h3>
             <button
               onClick={() => {
                 entries.forEach((e, i) =>
@@ -1645,10 +1726,10 @@ function ArchiveApp() {
                     i * 180,
                   ),
                 );
-                notify("Скачивание файлов…");
+                notify(t("Скачивание файлов…"));
               }}
             >
-              <Download size={16} /> Скачать всё
+              <Download size={16} /> {t("Скачать всё")}
             </button>
           </div>
           {entries.map((e) => (
@@ -1658,7 +1739,7 @@ function ArchiveApp() {
                 <span className="clip-actions">
                   <span className="muted">{fmtSize(e.size)}</span>
                   <button
-                    title="Скачать"
+                    title={t("Скачать")}
                     onClick={() =>
                       downloadBytes(e.name.split("/").pop() || "file", e.data)
                     }
@@ -1678,6 +1759,7 @@ function ArchiveApp() {
 /* ───────────── Screenshot ───────────── */
 function ScreenshotApp() {
   const { notify } = useOS();
+  const { t } = useI18n();
   const [shot, setShot] = useState("");
   const [clip, setClip] = useState("");
   const [recording, setRecording] = useState(false);
@@ -1707,7 +1789,7 @@ function ScreenshotApp() {
   async function grab() {
     if (busy || recording) return;
     if (!navigator.mediaDevices?.getDisplayMedia)
-      return notify("Захват экрана не поддерживается этим браузером");
+      return notify(t("Захват экрана не поддерживается этим браузером"));
     setBusy(true);
     try {
       const s = await navigator.mediaDevices.getDisplayMedia({
@@ -1728,15 +1810,15 @@ function ScreenshotApp() {
         const blob = await new Promise<Blob | null>((r) => c.toBlob(r, "image/png"));
         if (!blob) throw new Error("no blob");
         setShot(keep(blob));
-        notify("Снимок экрана готов");
+        notify(t("Снимок экрана готов"));
       } finally {
         s.getTracks().forEach((t) => t.stop());
       }
     } catch (e) {
       notify(
         (e as DOMException)?.name === "NotAllowedError"
-          ? "Захват экрана отменён"
-          : "Не удалось сделать снимок экрана",
+          ? t("Захват экрана отменён")
+          : t("Не удалось сделать снимок экрана"),
       );
     } finally {
       setBusy(false);
@@ -1748,7 +1830,7 @@ function ScreenshotApp() {
       !navigator.mediaDevices?.getDisplayMedia ||
       typeof MediaRecorder === "undefined"
     )
-      return notify("Запись экрана не поддерживается этим браузером");
+      return notify(t("Запись экрана не поддерживается этим браузером"));
     try {
       const s = await navigator.mediaDevices.getDisplayMedia({
         video: true,
@@ -1771,7 +1853,7 @@ function ScreenshotApp() {
         setRecording(false);
         if (chunks.length) {
           setClip(keep(new Blob(chunks, { type: r.mimeType || "video/webm" })));
-          notify("Запись экрана готова");
+          notify(t("Запись экрана готова"));
         }
       };
       s.getVideoTracks()[0]?.addEventListener("ended", () => {
@@ -1784,12 +1866,12 @@ function ScreenshotApp() {
       setRecording(true);
       clearInterval(tick.current);
       tick.current = window.setInterval(() => setElapsed((v) => v + 1), 1000);
-      notify("Идёт запись экрана");
+      notify(t("Идёт запись экрана"));
     } catch (e) {
       notify(
         (e as DOMException)?.name === "NotAllowedError"
-          ? "Запись экрана отменена"
-          : "Не удалось начать запись",
+          ? t("Запись экрана отменена")
+          : t("Не удалось начать запись"),
       );
     }
   }
@@ -1808,41 +1890,42 @@ function ScreenshotApp() {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    notify("Файл сохранён");
+    notify(t("Файл сохранён"));
   };
   return (
     <div className="box shot">
       <h2>Screenshot</h2>
       <p className="sub">
-        Снимки и запись экрана делаются средствами браузера: RustonOS попросит
-        выбрать окно, вкладку или весь экран. Данные никуда не отправляются.
+        {t("Снимки и запись экрана делаются средствами браузера: RustonOS попросит выбрать окно, вкладку или весь экран. Данные никуда не отправляются.")}
       </p>
       <div className="shot-actions">
         <button className="shot-btn" disabled={busy || recording} onClick={grab}>
-          <Camera size={18} /> {busy ? "Захват…" : "Снимок экрана"}
+          <Camera size={18} /> {busy ? t("Захват…") : t("Снимок экрана")}
         </button>
         {recording ? (
           <button className="shot-btn rec" onClick={stopRec}>
-            <Square size={15} fill="currentColor" /> Остановить · {mmss(elapsed)}
+            <Square size={15} fill="currentColor" />{" "}
+            {t("Остановить · {time}", { time: mmss(elapsed) })}
           </button>
         ) : (
           <button className="shot-btn" disabled={busy} onClick={startRec}>
-            <Video size={18} /> Записать экран
+            <Video size={18} /> {t("Записать экран")}
           </button>
         )}
       </div>
       {recording && (
         <div className="shot-live">
-          <i className="rec-dot" /> Идёт запись экрана · {mmss(elapsed)}
+          <i className="rec-dot" />{" "}
+          {t("Идёт запись экрана · {time}", { time: mmss(elapsed) })}
         </div>
       )}
       {shot && (
         <div className="shot-preview">
-          <img src={shot} alt="Снимок экрана" />
+          <img src={shot} alt={t("Снимок экрана")} />
           <div className="row">
-            <span className="muted">Снимок экрана</span>
+            <span className="muted">{t("Снимок экрана")}</span>
             <button onClick={() => saveUrl(shot, "png")}>
-              <Download size={16} /> Скачать PNG
+              <Download size={16} /> {t("Скачать PNG")}
             </button>
           </div>
         </div>
@@ -1851,9 +1934,9 @@ function ScreenshotApp() {
         <div className="shot-preview">
           <video src={clip} controls />
           <div className="row">
-            <span className="muted">Запись экрана (WebM)</span>
+            <span className="muted">{t("Запись экрана (WebM)")}</span>
             <button onClick={() => saveUrl(clip, "webm")}>
-              <Download size={16} /> Скачать WebM
+              <Download size={16} /> {t("Скачать WebM")}
             </button>
           </div>
         </div>
@@ -1863,8 +1946,8 @@ function ScreenshotApp() {
 }
 
 export function Content({ id, arg }: { id: Id; arg?: string }) {
-  const { opt, change, run, close, now, open } = useOS(),
-    [model, set] = useState(localStorage.model || "");
+  const { opt, run, close, appNames } = useOS(),
+    { t } = useI18n();
   switch (id) {
     case "ai":
       return <AI />;
@@ -1904,59 +1987,12 @@ export function Content({ id, arg }: { id: Id; arg?: string }) {
     case "store":
       return <StoreApp />;
     case "settings":
-      return (
-        <div className="box">
-          <h2>Персонализация</h2>
-          <div className="row">
-            Светлая тема
-            <input
-              type="checkbox"
-              checked={opt.light}
-              onChange={() => change({ light: !opt.light })}
-            />
-          </div>
-          <div className="row">
-            Живые обои
-            <input
-              type="checkbox"
-              checked={opt.motion}
-              onChange={() => change({ motion: !opt.motion })}
-            />
-          </div>
-          <div className="row">
-            Размер значков
-            <input
-              type="range"
-              min="36"
-              max="60"
-              value={opt.size}
-              onChange={(e) => change({ size: +e.target.value })}
-            />
-          </div>
-          <Landscapes />
-          <h3>Rustic AI · Ollama</h3>
-          <p>
-            Локальный сервер localhost:11434. Оставьте пустым для режима команд.
-          </p>
-          <input
-            placeholder="Имя установленной модели"
-            value={model}
-            onChange={(e) => {
-              localStorage.model = e.target.value.trim();
-              set(e.target.value);
-            }}
-          />
-          <h3>RustonOS 0.1 · Web</h3>
-          <button onClick={() => open("zip")}>
-            <Download />
-            Скачать ZIP проекта
-          </button>
-        </div>
-      );
+      // RustonOS Settings: интерфейс Ruston-Settings, встроенный как iframe.
+      return <SettingsApp />;
     case "gallery":
       return (
         <div className="box">
-          <h2>Обои</h2>
+          <h2>{t("Обои")}</h2>
           <img
             className="w-full rounded-xl"
             src="./sunset.jpg"
@@ -1966,32 +2002,30 @@ export function Content({ id, arg }: { id: Id; arg?: string }) {
         </div>
       );
     case "clock":
-      return (
-        <div className="box center">
-          <strong className="text-5xl">{now.toLocaleTimeString("ru")}</strong>
-          {now.toLocaleDateString("ru", { dateStyle: "full" })}
-        </div>
-      );
+      // Rust (Leptos/WASM) app: clock, timer, stopwatch and alarms.
+      return <ClockApp />;
     case "monitor":
       return (
         <div className="box">
-          <h2>Приложения · {run.length}</h2>
+          <h2>{t("Приложения · {n}", { n: run.length })}</h2>
           <p>
-            Логических ядер: {navigator.hardwareConcurrency} ·{" "}
-            {navigator.onLine ? "В сети" : "Не в сети"}
+            {t("Логических ядер: {cores} · {status}", {
+              cores: navigator.hardwareConcurrency,
+              status: navigator.onLine ? t("В сети") : t("Не в сети"),
+            })}
           </p>
           {run.map((i) => (
             <div className="row" key={i}>
               <Icon id={i} />
-              {names[i]}
+              {appNames[i]}
               <button
                 onClick={() =>
                   confirm(
-                    "Закрыть приложение? Несохранённые изменения будут потеряны.",
+                    t("Закрыть приложение? Несохранённые изменения будут потеряны."),
                   ) && close(i)
                 }
               >
-                Завершить
+                {t("Завершить")}
               </button>
             </div>
           ))}
@@ -2003,6 +2037,7 @@ export function Content({ id, arg }: { id: Id; arg?: string }) {
 }
 function Landscapes() {
   const { opt, change } = useOS();
+  const { t } = useI18n();
   return (
     <div className="row">
       {["Закат", "Рассвет", "Сирень"].map((s, i) => (
@@ -2012,7 +2047,7 @@ function Landscapes() {
             src="./sunset.jpg"
             style={{ filter: `hue-rotate(${[0, 190, 290][i]}deg)` }}
           />
-          {s}
+          {t(s)}
           {opt.hue === i && <Check size={16} />}
         </button>
       ))}

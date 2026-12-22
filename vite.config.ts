@@ -16,4 +16,10 @@ export default defineConfig({
       "@": path.resolve(__dirname, "src"),
     },
   },
+  server: {
+    watch: {
+      // Kernel / distro build trees can contain locked artifacts (especially on Windows).
+      ignored: ["**/target/**", "**/dist/**", "**/kernel/**", "**/distro/**"],
+    },
+  },
 });

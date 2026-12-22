@@ -6,11 +6,13 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:clock": "node scripts/build-clock.mjs",
+    "check:i18n": "node scripts/check-i18n.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
-    "fflate": "^0.8.2",
+    "fflate": "^0.8.4",
     "lucide-react": "^1.94.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",

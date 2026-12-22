@@ -5,6 +5,7 @@ import type { Id } from "./icons";
 import { RY_REPO, RY_SITE, ryNumber, rySearch, type RyApp } from "./rustyard";
 import { RY_FALLBACK_DETAILS } from "./rustyardFallback";
 import { RyLogo } from "./store";
+import { useI18n } from "./i18n";
 
 const chips = [
   { label: "VS Code", q: "vscode" },
@@ -14,13 +15,14 @@ const chips = [
   { label: "grep", q: "grep" },
 ];
 
-/** Стартовая страница Rustic Browser: витрина rustyard.store поверх открытого API. */
+/** Start page of Rustic Browser: a rustyard.store showcase on top of the open API. */
 export default function RustyardHome({
   onNavigate,
 }: {
   onNavigate: (url: string) => void;
 }) {
   const { open } = useOS();
+  const { t } = useI18n();
   const [q, setQ] = useState("");
   const [results, setResults] = useState<RyApp[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -47,10 +49,10 @@ export default function RustyardHome({
           <img src="./apps/rustyard.png" alt="" width={46} height={46} />
           <div>
             <b>Rustyard</b>
-            <small>магазин приложений на Rust · rustyard.store</small>
+            <small>{t("магазин приложений на Rust · rustyard.store")}</small>
           </div>
         </div>
-        <h3>Найдите Rust-альтернативу привычной программе</h3>
+        <h3>{t("Найдите Rust-альтернативу привычной программе")}</h3>
         <form
           className="ryhome-search"
           onSubmit={(e) => {
@@ -62,15 +64,15 @@ export default function RustyardHome({
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="vscode, idm, task manager, file explorer…"
-            aria-label="Поиск по каталогу Rustyard"
+            placeholder={t("vscode, idm, task manager, file explorer…")}
+            aria-label={t("Поиск по каталогу Rustyard")}
           />
           <button type="submit" disabled={loading || !q.trim()}>
-            {loading ? "Ищем…" : "Найти"}
+            {loading ? t("Ищем…") : t("Найти")}
           </button>
         </form>
         <div className="ryhome-chips">
-          <span>Популярные запросы:</span>
+          <span>{t("Популярные запросы:")}</span>
           {chips.map((c) => (
             <button key={c.q} onClick={() => search(c.q)}>
               {c.label}
@@ -83,11 +85,11 @@ export default function RustyardHome({
         <section className="ryhome-results">
           <div className="ryhome-sechead">
             <h4>
-              Rust-альтернативы для «{asked}»
-              <span>{offline ? "офлайн-каталог" : "Rustyard API"}</span>
+              {t("Rust-альтернативы для «{query}»", { query: asked })}
+              <span>{offline ? t("офлайн-каталог") : "Rustyard API"}</span>
             </h4>
             <a href={`${RY_SITE}/alternatives/`} target="_blank" rel="noreferrer">
-              Все альтернативы <ArrowUpRight size={13} />
+              {t("Все альтернативы")} <ArrowUpRight size={13} className="rtl-flip" />
             </a>
           </div>
           {results.length ? (
@@ -103,10 +105,10 @@ export default function RustyardHome({
                           "ry-pill " + app.alternative_to.relation
                         }
                       >
-                        вместо {app.alternative_to.name} ·{" "}
+                        {t("вместо {name}", { name: app.alternative_to.name })} ·{" "}
                         {app.alternative_to.relation === "direct"
-                          ? "прямая замена"
-                          : "частичная"}
+                          ? t("прямая замена")
+                          : t("частичная")}
                       </span>
                     )}
                   </b>
@@ -121,7 +123,7 @@ export default function RustyardHome({
                 </div>
                 <div className="ryhome-result-actions">
                   <button onClick={() => onNavigate(app.page)}>
-                    Открыть страницу
+                    {t("Открыть страницу")}
                   </button>
                   <a href={app.repository} target="_blank" rel="noreferrer">
                     GitHub <ExternalLink size={12} />
@@ -131,8 +133,7 @@ export default function RustyardHome({
             ))
           ) : (
             <div className="empty">
-              Rustyard ничего не нашёл по запросу «{asked}». Попробуйте название
-              программы, которую хотите заменить.
+              {t("Rustyard ничего не нашёл по запросу «{query}». Попробуйте название программы, которую хотите заменить.", { query: asked })}
             </div>
           )}
         </section>
@@ -141,8 +142,8 @@ export default function RustyardHome({
       <section className="ryhome-quick">
         <div className="ryhome-sechead">
           <h4>
-            Приложения из Rustyard, встроенные в RustonOS
-            <span>веб-версии</span>
+            {t("Приложения из Rustyard, встроенные в RustonOS")}
+            <span>{t("веб-версии")}</span>
           </h4>
         </div>
         <div className="ryhome-apps">
@@ -154,9 +155,9 @@ export default function RustyardHome({
                 <small>{app.description}</small>
               </div>
               <div className="ryhome-app-actions">
-                <button onClick={() => open(app.id as Id)}>Открыть</button>
+                <button onClick={() => open(app.id as Id)}>{t("Открыть")}</button>
                 <button onClick={() => onNavigate(app.page)}>
-                  На rustyard.store
+                  {t("На rustyard.store")}
                 </button>
               </div>
             </div>
@@ -166,13 +167,13 @@ export default function RustyardHome({
 
       <footer className="ryhome-foot">
         <a href={RY_SITE} target="_blank" rel="noreferrer">
-          Открыть настоящий rustyard.store <ArrowUpRight size={13} />
+          {t("Открыть настоящий rustyard.store")} <ArrowUpRight size={13} className="rtl-flip" />
         </a>
         <span>·</span>
         <a href={RY_REPO} target="_blank" rel="noreferrer">
           rustyardorg/rustyard
         </a>
-        <span>· открытый API api.rustyard.store без ключа</span>
+        <span>· {t("открытый API api.rustyard.store без ключа")}</span>
       </footer>
     </div>
   );

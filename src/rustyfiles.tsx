@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useOS } from "./App";
 import { downloadBlob, fmtSize } from "./utils/browser";
+import { useI18n } from "./i18n";
 
 type FsEntry = {
   name: string;
@@ -69,6 +70,7 @@ function iconFor(name: string, kind: "file" | "directory") {
 /** rustyfiles — веб-версия файлового менеджера из Rustyard: реальные папки + документы RustonOS. */
 export default function RustyFilesApp() {
   const { docs, open, notify } = useOS();
+  const { t, formatDate } = useI18n();
   const supportsFs = typeof getPicker() !== "undefined";
   const [crumbs, setCrumbs] = useState<
     { name: string; handle: FileSystemDirectoryHandle }[]
@@ -149,7 +151,7 @@ export default function RustyFilesApp() {
     } catch {
       if (my !== reqId.current) return;
       setEntries([]);
-      notify("Не удалось прочитать папку");
+      notify(t("Не удалось прочитать папку"));
     } finally {
       if (my === reqId.current) setLoading(false);
     }
@@ -190,7 +192,7 @@ export default function RustyFilesApp() {
   async function pickFolder() {
     if (!supportsFs)
       return notify(
-        "Этот браузер не умеет открывать реальные папки. Нужен Chromium (Chrome, Edge, Brave) на localhost или HTTPS.",
+        t("Этот браузер не умеет открывать реальные папки. Нужен Chromium (Chrome, Edge, Brave) на localhost или HTTPS."),
       );
     try {
       const h = await getPicker()!({ mode: "readwrite" });
@@ -202,10 +204,10 @@ export default function RustyFilesApp() {
       setEntries([]);
       setCrumbs([{ name: h.name, handle: h }]);
       await load(h);
-      notify("Открыта папка: " + h.name);
+      notify(t("Открыта папка: {name}", { name: h.name }));
     } catch (e) {
       if ((e as DOMException)?.name !== "AbortError")
-        notify("Не удалось открыть папку");
+        notify(t("Не удалось открыть папку"));
     }
   }
 
@@ -216,7 +218,7 @@ export default function RustyFilesApp() {
     if (e.kind === "directory") {
       setPreview({
         kind: "meta",
-        note: "Папка. Двойной клик — открыть, кнопка ниже — тоже.",
+        note: t("Папка. Двойной клик — открыть, кнопка ниже — тоже."),
       });
       return;
     }
@@ -225,7 +227,7 @@ export default function RustyFilesApp() {
       if (e.size > 15 * 1024 * 1024) {
         setPreview({
           kind: "meta",
-          note: "Изображение больше 15 МБ — предпросмотр отключён, файл можно скачать.",
+          note: t("Изображение больше 15 МБ — предпросмотр отключён, файл можно скачать."),
         });
         return;
       }
@@ -244,7 +246,7 @@ export default function RustyFilesApp() {
       if (e.size > 200 * 1024) {
         setPreview({
           kind: "meta",
-          note: "Текстовый файл больше 200 КБ — предпросмотр отключён, файл можно скачать.",
+          note: t("Текстовый файл больше 200 КБ — предпросмотр отключён, файл можно скачать."),
         });
         return;
       }
@@ -261,12 +263,12 @@ export default function RustyFilesApp() {
     setPreview({
       kind: "meta",
       note: AUDIO_EXT.test(e.name)
-        ? "Аудиофайл — предпросмотр в этой веб-версии не поддерживается."
+        ? t("Аудиофайл — предпросмотр в этой веб-версии не поддерживается.")
         : VIDEO_EXT.test(e.name)
-          ? "Видеофайл — предпросмотр в этой веб-версии не поддерживается."
+          ? t("Видеофайл — предпросмотр в этой веб-версии не поддерживается.")
           : ARCHIVE_EXT.test(e.name)
-            ? "Архив — откройте его в приложении Archive, чтобы посмотреть содержимое."
-            : "Для этого типа файла предпросмотр недоступен.",
+            ? t("Архив — откройте его в приложении Archive, чтобы посмотреть содержимое.")
+            : t("Для этого типа файла предпросмотр недоступен."),
     });
   }
 
@@ -275,17 +277,20 @@ export default function RustyFilesApp() {
     try {
       const f = await (e.handle as FileSystemFileHandle).getFile();
       downloadBlob(e.name, f);
-      notify("Скачивание: " + e.name);
+      notify(t("Скачивание: {name}", { name: e.name }));
     } catch {
-      notify("Не удалось прочитать файл");
+      notify(t("Не удалось прочитать файл"));
     }
   }
 
   async function removeEntry(e: FsEntry) {
     if (!current) return;
-    const what =
-      e.kind === "directory" ? " папку со всем содержимым" : " файл";
-    if (!confirm("Удалить" + what + " «" + e.name + "»?")) return;
+    const ok = confirm(
+      e.kind === "directory"
+        ? t("Удалить папку со всем содержимым «{name}»?", { name: e.name })
+        : t("Удалить файл «{name}»?", { name: e.name }),
+    );
+    if (!ok) return;
     try {
       setBusy(true);
       await current.removeEntry(e.name, { recursive: e.kind === "directory" });
@@ -295,9 +300,9 @@ export default function RustyFilesApp() {
         revokeImg();
       }
       await load(current);
-      notify("Удалено: " + e.name);
+      notify(t("Удалено: {name}", { name: e.name }));
     } catch {
-      notify("Не удалось удалить: нет прав или папка занята");
+      notify(t("Не удалось удалить: нет прав или папка занята"));
     } finally {
       setBusy(false);
     }
@@ -305,16 +310,16 @@ export default function RustyFilesApp() {
 
   async function newFolder() {
     if (!current) return;
-    const raw = prompt("Имя новой папки");
+    const raw = prompt(t("Имя новой папки"));
     const name = raw?.trim();
     if (!name) return;
-    if (/[\\/]/.test(name)) return notify("Имя папки не должно содержать / или \\");
+    if (/[\\/]/.test(name)) return notify(t("Имя папки не должно содержать / или \\"));
     try {
       await current.getDirectoryHandle(name, { create: true });
       await load(current);
-      notify("Создана папка: " + name);
+      notify(t("Создана папка: {name}", { name }));
     } catch {
-      notify("Не удалось создать папку");
+      notify(t("Не удалось создать папку"));
     }
   }
 
@@ -325,9 +330,16 @@ export default function RustyFilesApp() {
       if (a.kind !== b.kind) return a.kind === "directory" ? -1 : 1;
       if (sort === "size") return b.size - a.size;
       if (sort === "mtime") return b.mtime - a.mtime;
-      return a.name.localeCompare(b.name, "ru", { numeric: true });
+      return a.name.localeCompare(b.name, activeIntl(), { numeric: true });
     });
   }, [entries, query, sort]);
+  function activeIntl() {
+    try {
+      return new Intl.Locale(document.documentElement.lang || "en").toString();
+    } catch {
+      return "en";
+    }
+  }
   const docsShown = docs.filter(
     (d) =>
       !d.trash && d.name.toLowerCase().includes(query.trim().toLowerCase()),
@@ -340,16 +352,16 @@ export default function RustyFilesApp() {
         <div className="rf-head-title">
           <h2>rustyfiles</h2>
           <small>
-            Файловый менеджер для RustonOS · веб-версия rustyfiles из Rustyard
+            {t("Файловый менеджер для RustonOS · веб-версия rustyfiles из Rustyard")}
           </small>
         </div>
         <button className="rf-open" onClick={pickFolder}>
-          <FolderOpen size={15} /> Открыть папку
+          <FolderOpen size={15} /> {t("Открыть папку")}
         </button>
       </div>
 
       <div className="rf-crumbs">
-        <button title="На уровень вверх" disabled={!real || crumbs.length < 2} onClick={up}>
+        <button title={t("На уровень вверх")} disabled={!real || crumbs.length < 2} onClick={up}>
           <ArrowUp size={15} />
         </button>
         <div className="rf-path">
@@ -365,21 +377,21 @@ export default function RustyFilesApp() {
           ) : (
             <span className="rf-crumb">
               <span className="rf-vpath">
-                <Home size={13} /> Документы RustonOS
+                <Home size={13} /> {t("Документы RustonOS")}
               </span>
             </span>
           )}
         </div>
-        <button title="Обновить" disabled={!real} onClick={refresh}>
+        <button title={t("Обновить")} disabled={!real} onClick={refresh}>
           <RefreshCw size={15} />
         </button>
-        <button title="Новая папка" disabled={!real} onClick={newFolder}>
+        <button title={t("Новая папка")} disabled={!real} onClick={newFolder}>
           <FolderPlus size={15} />
         </button>
         <label className="rf-filter">
           <Search size={14} />
           <input
-            placeholder="Фильтр"
+            placeholder={t("Фильтр")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
@@ -388,19 +400,20 @@ export default function RustyFilesApp() {
           className="rf-sort"
           value={sort}
           onChange={(e) => setSort(e.target.value as "name" | "size" | "mtime")}
-          title="Сортировка"
+          title={t("Сортировка")}
+          aria-label={t("Сортировка")}
         >
-          <option value="name">По имени</option>
-          <option value="size">По размеру</option>
-          <option value="mtime">По дате</option>
+          <option value="name">{t("По имени")}</option>
+          <option value="size">{t("По размеру")}</option>
+          <option value="mtime">{t("По дате")}</option>
         </select>
       </div>
 
       <div className="rf-body">
-        <div className="rf-list" role="listbox" aria-label="Файлы">
+        <div className="rf-list" role="listbox" aria-label={t("Файлы")}>
           {real ? (
             loading ? (
-              <div className="empty">Чтение папки…</div>
+              <div className="empty">{t("Чтение папки…")}</div>
             ) : shown.length ? (
               shown.map((e) => (
                 <div
@@ -423,11 +436,11 @@ export default function RustyFilesApp() {
                     {e.name}
                   </span>
                   <span className="rf-size">
-                    {e.kind === "directory" ? "папка" : fmtSize(e.size)}
+                    {e.kind === "directory" ? t("папка") : fmtSize(e.size)}
                   </span>
                   <span className="rf-date">
                     {e.mtime
-                      ? new Date(e.mtime).toLocaleDateString("ru", {
+                      ? formatDate(e.mtime, {
                           day: "2-digit",
                           month: "2-digit",
                           year: "2-digit",
@@ -438,7 +451,7 @@ export default function RustyFilesApp() {
               ))
             ) : (
               <div className="empty">
-                {query ? "Ничего не найдено" : "Папка пуста"}
+                {query ? t("Ничего не найдено") : t("Папка пуста")}
               </div>
             )
           ) : docsShown.length ? (
@@ -446,7 +459,7 @@ export default function RustyFilesApp() {
               <button
                 className="rf-row"
                 key={d.name}
-                title="Открыть в редакторе RustonOS"
+                title={t("Открыть в редакторе RustonOS")}
                 onClick={() =>
                   open(d.name.endsWith(".rs") ? "code" : "notes", d.name)
                 }
@@ -459,13 +472,15 @@ export default function RustyFilesApp() {
                   )}
                 </span>
                 <span className="rf-name">{d.name}</span>
-                <span className="rf-size">{d.text.length} симв.</span>
+                <span className="rf-size">
+                  {d.text.length} {t("симв.")}
+                </span>
                 <span className="rf-date">RustonOS</span>
               </button>
             ))
           ) : (
             <div className="empty">
-              {query ? "Ничего не найдено" : "Документов пока нет"}
+              {query ? t("Ничего не найдено") : t("Документов пока нет")}
             </div>
           )}
         </div>
@@ -476,24 +491,20 @@ export default function RustyFilesApp() {
               <span className="rf-pbig">
                 <FolderOpen size={30} />
               </span>
-              <b>Документы RustonOS</b>
+              <b>{t("Документы RustonOS")}</b>
               <p>
-                Сейчас показаны виртуальные заметки и файлы кода оболочки — нажмите
-                на файл, чтобы открыть его в Rustic Notes или Rustic Code.
+                {t("Сейчас показаны виртуальные заметки и файлы кода оболочки — нажмите на файл, чтобы открыть его в Rustic Notes или Rustic Code.")}
               </p>
               <p>
-                Нажмите «Открыть папку», чтобы работать с настоящими файлами на
-                диске: список, папки, предпросмотр текста и изображений, создание
-                папок, скачивание и удаление.
+                {t("Нажмите «Открыть папку», чтобы работать с настоящими файлами на диске: список, папки, предпросмотр текста и изображений, создание папок, скачивание и удаление.")}
               </p>
               {!supportsFs && (
                 <p className="rf-warn">
-                  Этот браузер не поддерживает File System Access API. Откройте
-                  RustonOS в Chrome, Edge или Brave на localhost / HTTPS.
+                  {t("Этот браузер не поддерживает File System Access API. Откройте RustonOS в Chrome, Edge или Brave на localhost / HTTPS.")}
                 </p>
               )}
               <button onClick={() => open("notes", "new")}>
-                <FileText size={15} /> Создать заметку
+                <FileText size={15} /> {t("Создать заметку")}
               </button>
             </div>
           ) : !sel ? (
@@ -501,13 +512,12 @@ export default function RustyFilesApp() {
               <span className="rf-pbig">
                 <Info size={28} />
               </span>
-              <b>Предпросмотр</b>
+              <b>{t("Предпросмотр")}</b>
               <p>
-                Выберите файл слева. Текст и изображения откроются здесь.
-                Двойной клик по папке открывает её, по файлу — скачивает файл.
+                {t("Выберите файл слева. Текст и изображения откроются здесь. Двойной клик по папке открывает её, по файлу — скачивает файл.")}
               </p>
               <p className="rf-hintline">
-                Папка: <b>{crumbs[crumbs.length - 1]?.name}</b>
+                {t("Папка")}: <b>{crumbs[crumbs.length - 1]?.name}</b>
               </p>
             </div>
           ) : (
@@ -522,7 +532,7 @@ export default function RustyFilesApp() {
                   {sel.fileType ? " · " + sel.fileType : ""}
                   {sel.mtime
                     ? " · " +
-                      new Date(sel.mtime).toLocaleDateString("ru", {
+                      formatDate(sel.mtime, {
                         day: "numeric",
                         month: "short",
                         year: "numeric",
@@ -533,19 +543,19 @@ export default function RustyFilesApp() {
               <div className="rf-pactions">
                 {sel.kind === "directory" ? (
                   <button onClick={() => enterDir(sel)}>
-                    <FolderOpen size={14} /> Открыть
+                    <FolderOpen size={14} /> {t("Открыть")}
                   </button>
                 ) : (
                   <button onClick={() => downloadEntry(sel)}>
-                    <Download size={14} /> Скачать
+                    <Download size={14} /> {t("Скачать")}
                   </button>
                 )}
                 <button
                   disabled={busy}
                   onClick={() => removeEntry(sel)}
-                  title="Удалить с диска"
+                  title={t("Удалить с диска")}
                 >
-                  <Trash2 size={14} /> Удалить
+                  <Trash2 size={14} /> {t("Удалить")}
                 </button>
               </div>
               <div className="rf-pcontent">
@@ -554,7 +564,7 @@ export default function RustyFilesApp() {
                   <img src={preview.url} alt={sel.name} />
                 )}
                 {preview.kind === "meta" && <p>{preview.note}</p>}
-                {preview.kind === "none" && <p>Загрузка предпросмотра…</p>}
+                {preview.kind === "none" && <p>{t("Загрузка предпросмотра…")}</p>}
               </div>
             </div>
           )}
@@ -564,13 +574,14 @@ export default function RustyFilesApp() {
       <div className="rf-foot">
         <span>
           {real
-            ? `${shown.length} объектов${sel ? " · выбрано: " + sel.name : ""}`
-            : `${docsShown.length} документов RustonOS`}
+            ? t("{count} объектов", { count: shown.length }) +
+              (sel ? " · " + t("выбрано: {name}", { name: sel.name }) : "")
+            : t("{count} документов RustonOS", { count: docsShown.length })}
         </span>
         <span>
           {supportsFs
-            ? "File System Access API · локально"
-            : "реальные папки недоступны в этом браузере"}
+            ? t("File System Access API · локально")
+            : t("реальные папки недоступны в этом браузере")}
         </span>
       </div>
     </div>

@@ -12,7 +12,7 @@
 - **База:** Debian 12 bookworm (`minbase`), systemd, systemd-networkd (DHCP в QEMU user-net).
 - **Графика:** Xorg (драйвер `fbdev` через `/dev/fb0` от bochs-drm: modesetting+glamor в QEMU/TCG падал на инициализации), openbox, Chromium в режиме kiosk (UI на русском, перевод выключен политикой `/etc/chromium/policies/managed/00-rustonos.json`).
 - **Оболочка:** `/opt/rustonos` (веб-сборка) раздаётся локальным `python3 -m http.server` на `127.0.0.1:8080` (systemd unit `rustonos-web.service`); Chromium открывает `http://127.0.0.1:8080/` в kiosk-режиме.
-- **Автозапуск:** автологин `ruston` на `tty1` → `startx /opt/rustonos/session.sh`; для отладки — автологин `root` на `ttyS0` (serial).
+- **Автозапуск:** автологин `ruston` на `tty1` → `startx /opt/rustonos/session.sh`. Пароль `ruston` генерируется случайным при каждой сборке (переопределяется `RUSTONOS_RUSTON_PASSWORD`), `root` заблокирован; serial-консоль пароля не подставляет.
 - **Загрузчик:** GRUB (i386-pc) в MBR; раздел 1 (ext4, метка `rustonos-root`) — корень; `root=/dev/vda1` (virtio-blk).
 - Initramfs для загрузки не нужен: ext4 и virtio-blk встроены в ядро.
 
@@ -37,7 +37,7 @@ sudo -E bash distro/build.sh
 
 ## Как посмотреть на Windows (окно QEMU)
 
-1. Нужен QEMU для Windows. На этой машине он уже распакован в `C:\Users\bulba\tools\qemu` (если папки нет — скачайте установщик с https://qemu.weilnetz.de/ и распакуйте 7-Zip в эту папку; либо задайте `QEMU_EXE`).
+1. Нужен QEMU для Windows. Скрипт ищет его в `%LOCALAPPDATA%\tools\qemu` (скачайте установщик с https://qemu.weilnetz.de/ и распакуйте 7-Zip в эту папку; либо задайте `QEMU_EXE`).
 2. Образ `distro\out\rustonos-alpha.qcow2` уже лежит в репозитории (иначе скачайте артефакт `rustonos-distro` из workflow **Distro** в GitHub Actions).
 3. Запустите:
    - двойным кликом по `distro\run-vm.cmd`, или
@@ -58,9 +58,9 @@ qemu-system-x86_64 \
 ```
 
 Без `-serial stdio` (в фоне) serial можно направить в файл или TCP. Для отладки удобно:
-`-serial tcp:127.0.0.1:4444,server,nowait` (root-шелл на ttyS0 после автологина) и монитор QEMU `-monitor tcp:127.0.0.1:5555,server,nowait` (например, `screendump screen.ppm`).
+`-serial tcp:127.0.0.1:4444,server,nowait` (ttyS0 с обычным приглашением входа) и монитор QEMU `-monitor tcp:127.0.0.1:5555,server,nowait` (например, `screendump screen.ppm`). Не публикуйте эти порты за пределы localhost.
 
-Логин в системе: `ruston` / `ruston` (root / `ruston`). В QEMU пользователь входит автоматически.
+В QEMU пользователь `ruston` входит в графический сеанс автоматически. Его пароль случаен для каждой сборки; чтобы задать известный пароль для serial-отладки, собирайте образ с `RUSTONOS_RUSTON_PASSWORD=... sudo -E bash distro/build.sh`. `root` заблокирован.
 
 Чтобы получить raw-образ для записи на USB (BIOS): `qemu-img convert -O raw distro/out/rustonos-alpha.qcow2 rustonos-alpha.img`.
 
@@ -68,7 +68,7 @@ qemu-system-x86_64 \
 
 - Только BIOS/MBR (UEFI-загрузка и ISO-образ — позже).
 - Только QEMU-совместимое железо: virtio-blk/net, VGA std, PS/2. Драйверы для реального ПК (NVMe, USB, сетевые карты, Wi-Fi, GPU NVIDIA) не включены.
-- Chromium запущен с `--disable-gpu` (программный рендеринг) и `--no-sandbox` (alpha).
+- Chromium запущен с `--disable-gpu` (программный рендеринг) и штатной песочницей (нужен `CONFIG_USER_NS=y` в ядре; не отключайте `--no-sandbox`).
 - Сеть настроена под QEMU user-net: DHCP + DNS `10.0.2.3` в `/etc/resolv.conf`.
-- Автологин root на serial включён только для отладки.
+- Пароли по умолчанию не задаются: root заблокирован, пароль `ruston` случаен для каждой сборки (см. `RUSTONOS_RUSTON_PASSWORD`).
 - Данные в образе не шифруются, обновлений и установщика нет.

@@ -34,6 +34,8 @@ import {
   type RyOs,
 } from "./rustyard";
 import { RY_FALLBACK_DETAILS } from "./rustyardFallback";
+import { useI18n } from "./i18n";
+import UpstreamCatalog from "./upstreamCatalog";
 
 type OsFilter = RyOs | "all";
 
@@ -85,13 +87,13 @@ export function RyLogo({
   );
 }
 
-function relationLabel(r: string) {
-  return r === "direct" ? "прямая замена" : "частичная замена";
+function relationLabel(r: string, t: (s: string) => string) {
+  return r === "direct" ? t("прямая замена") : t("частичная замена");
 }
 
-function testLabel(outcome: string) {
-  if (outcome === "starts") return "запускается";
-  if (outcome === "fails") return "не запускается";
+function testLabel(outcome: string, t: (s: string) => string) {
+  if (outcome === "starts") return t("запускается");
+  if (outcome === "fails") return t("не запускается");
   return outcome;
 }
 
@@ -111,6 +113,7 @@ function AppDetail({
   onRemove: (id: string) => void;
 }) {
   const { open, notify } = useOS();
+  const { t, formatDate } = useI18n();
   const [full, setFull] = useState<RyAppDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
@@ -149,19 +152,19 @@ function AppDetail({
   async function copyCmd() {
     notify(
       (await copyText(a.install))
-        ? "Команда скопирована: " + a.install
-        : "Не удалось скопировать команду",
+        ? t("Команда скопирована: {cmd}", { cmd: a.install })
+        : t("Не удалось скопировать команду"),
     );
   }
   return (
     <div className="ry-detail">
       <div className="ry-detail-top">
         <button onClick={onBack}>
-          <ArrowLeft size={16} /> К каталогу
+          <ArrowLeft size={16} className="rtl-flip" /> {t("К каталогу")}
         </button>
         <div className="grow" />
         <span className={"ry-status " + (offline ? "off" : "")}>
-          {offline ? "офлайн-данные" : "Rustyard API"}
+          {offline ? t("офлайн-данные") : "Rustyard API"}
         </span>
       </div>
       <div className="ry-detail-head">
@@ -169,32 +172,34 @@ function AppDetail({
         <div className="ry-detail-title">
           <h3>
             {a.name}
-            {builtin && <span className="ry-pill builtin">встроено в RustonOS</span>}
-            {installed && <span className="ry-pill ok"><Check size={11} /> установлено</span>}
+            {builtin && <span className="ry-pill builtin">{t("встроено в RustonOS")}</span>}
+            {installed && <span className="ry-pill ok"><Check size={11} /> {t("установлено")}</span>}
           </h3>
           <div className="ry-detail-sub">
             {a.latest_version && <span>{a.latest_version}</span>}
-            {a.category && <span>{RY_CATEGORY_LABEL[a.category] ?? a.category}</span>}
+            {a.category && <span>{t(RY_CATEGORY_LABEL[a.category] ?? a.category)}</span>}
             {a.license && <span>{a.license}</span>}
             {a.gui ? <span>GUI</span> : <span>CLI</span>}
-            {a.new_project && <span>новый проект</span>}
+            {a.new_project && <span>{t("новый проект")}</span>}
           </div>
         </div>
       </div>
       <p className="ry-desc">{a.description}</p>
       <div className="ry-stats">
         <span>
-          <Star size={14} fill="currentColor" /> {ryNumber(a.stars)} звёзд на GitHub
+          <Star size={14} fill="currentColor" />{" "}
+          {t("звёзд на GitHub: {n}", { n: ryNumber(a.stars) })}
         </span>
         <span>{a.rust_percent}% Rust</span>
         <span>{a.platforms.map((p) => RY_OS_LABEL[p]).join(" · ")}</span>
         {a.released_at && (
           <span>
-            релиз{" "}
-            {new Date(a.released_at).toLocaleDateString("ru", {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
+            {t("релиз {date}", {
+              date: formatDate(a.released_at, {
+                day: "numeric",
+                month: "short",
+                year: "numeric",
+              }),
             })}
           </span>
         )}
@@ -202,47 +207,47 @@ function AppDetail({
       <div className="ry-actions">
         {builtin ? (
           <button className="vault-primary" onClick={() => open(a.id as Id)}>
-            Открыть в RustonOS
+            {t("Открыть в RustonOS")}
           </button>
         ) : installed ? (
           <button onClick={() => onRemove(a.id)}>
-            <Trash2 size={16} /> Удалить из «Моих приложений»
+            <Trash2 size={16} /> {t("Удалить из «Моих приложений»")}
           </button>
         ) : (
           <button className="vault-primary" onClick={() => onInstall(a)}>
-            <Package size={16} /> Установить
+            <Package size={16} /> {t("Установить")}
           </button>
         )}
         <button onClick={() => open("browser", a.page)}>
-          <ArrowUpRight size={16} /> Страница на rustyard.store
+          <ArrowUpRight size={16} className="rtl-flip" /> {t("Страница на rustyard.store")}
         </button>
         <a href={a.repository} target="_blank" rel="noreferrer">
           <GitBranch size={16} /> GitHub
         </a>
         {a.homepage && (
           <a href={a.homepage} target="_blank" rel="noreferrer">
-            <ExternalLink size={16} /> Сайт
+            <ExternalLink size={16} /> {t("Сайт")}
           </a>
         )}
       </div>
-      {err && <div className="ry-note warn">Не удалось загрузить описание: {err}</div>}
+      {err && <div className="ry-note warn">{t("Не удалось загрузить описание: {error}", { error: err })}</div>}
       {offline && !err && (
         <div className="ry-note">
-          API Rustyard сейчас недоступен — показаны сохранённые данные.
+          {t("API Rustyard сейчас недоступен — показаны сохранённые данные.")}
           <button onClick={() => setReload(reload + 1)}>
-            <RefreshCw size={13} /> Повторить
+            <RefreshCw size={13} /> {t("Повторить")}
           </button>
         </div>
       )}
 
       {a.replaces.length > 0 && (
         <section className="ry-section">
-          <h4>Что заменяет</h4>
+          <h4>{t("Что заменяет")}</h4>
           {a.replaces.map((r) => (
             <div className="ry-replace" key={r.name + r.relation}>
               <div className="ry-replace-head">
                 <b>{r.name}</b>
-                <span className={"ry-pill " + r.relation}>{relationLabel(r.relation)}</span>
+                <span className={"ry-pill " + r.relation}>{relationLabel(r.relation, t)}</span>
               </div>
               {r.notes && <p>{r.notes}</p>}
             </div>
@@ -251,24 +256,24 @@ function AppDetail({
       )}
 
       <section className="ry-section">
-        <h4>Установка через Rustyard</h4>
+        <h4>{t("Установка через Rustyard")}</h4>
         <div className="ry-cmd">
           <code>$ {a.install}</code>
-          <button title="Скопировать команду" onClick={copyCmd}>
+          <button title={t("Скопировать команду")} onClick={copyCmd}>
             <Copy size={15} />
           </button>
         </div>
         <p className="ry-hint">
           {builtin
-            ? "В веб-прототипе уже работает встроенная веб-версия этого приложения. Нативную сборку на компьютере ставит Rustyard этой командой."
-            : "В веб-прототипе «Установить» только добавляет приложение в «Мои приложения». Настоящую установку на компьютере выполняет Rustyard этой командой (CLI или приложение Rustyard)."}
+            ? t("В веб-прототипе уже работает встроенная веб-версия этого приложения. Нативную сборку на компьютере ставит Rustyard этой командой.")
+            : t("В веб-прототипе «Установить» только добавляет приложение в «Мои приложения». Настоящую установку на компьютере выполняет Rustyard этой командой (CLI или приложение Rustyard).")}
         </p>
       </section>
 
       {(loading || files.length > 0 || ownTest.length > 0) && (
         <section className="ry-section">
-          <h4>Файлы релиза {a.latest_version ? a.latest_version : ""}</h4>
-          {loading && <div className="ry-hint">Загрузка списка файлов…</div>}
+          <h4>{t("Файлы релиза {version}", { version: a.latest_version ?? "" })}</h4>
+          {loading && <div className="ry-hint">{t("Загрузка списка файлов…")}</div>}
           {files.map((f) => {
             const match = os === "all" || ryFileMatchesOs(f.name, os);
             return (
@@ -283,12 +288,12 @@ function AppDetail({
                 <div className="ry-file-actions">
                   {f.sha256 && (
                     <button
-                      title={"Скопировать SHA-256: " + f.sha256}
+                      title={t("Скопировать SHA-256: {hash}", { hash: f.sha256 })}
                       onClick={async () =>
                         notify(
                           (await copyText(f.sha256!))
-                            ? "SHA-256 скопирован"
-                            : "Не удалось скопировать",
+                            ? t("SHA-256 скопирован")
+                            : t("Не удалось скопировать"),
                         )
                       }
                     >
@@ -299,7 +304,7 @@ function AppDetail({
                     href={f.url}
                     target="_blank"
                     rel="noreferrer"
-                    title={"Скачать " + f.name}
+                    title={t("Скачать {name}", { name: f.name })}
                   >
                     <Download size={15} />
                   </a>
@@ -309,13 +314,13 @@ function AppDetail({
           })}
           {ownTest.length > 0 && (
             <div className="ry-tests">
-              {ownTest.map((t) => (
+              {ownTest.map((test) => (
                 <span
-                  key={t.platform}
-                  className={"ry-pill " + (t.outcome === "starts" ? "ok" : "bad")}
-                  title={t.detail ?? undefined}
+                  key={test.platform}
+                  className={"ry-pill " + (test.outcome === "starts" ? "ok" : "bad")}
+                  title={test.detail ?? undefined}
                 >
-                  {t.platform}: {testLabel(t.outcome)}
+                  {test.platform}: {testLabel(test.outcome, t)}
                 </span>
               ))}
             </div>
@@ -324,8 +329,7 @@ function AppDetail({
       )}
       {!loading && files.length === 0 && !err && (
         <div className="ry-hint">
-          Список файлов недоступен офлайн. Откройте страницу приложения на
-          rustyard.store, чтобы увидеть релизы.
+          {t("Список файлов недоступен офлайн. Откройте страницу приложения на rustyard.store, чтобы увидеть релизы.")}
         </div>
       )}
     </div>
@@ -341,6 +345,7 @@ function AppCard({
   onOpen: (a: RyApp) => void;
   onOpenBuiltin: (a: RyApp) => void;
 }) {
+  const { t } = useI18n();
   const builtin = isBuiltin(app.id);
   return (
     <div
@@ -360,7 +365,7 @@ function AppCard({
         <div className="ry-card-title">
           <b>{app.name}</b>
           <small>
-            {app.category ? RY_CATEGORY_LABEL[app.category] ?? app.category : app.kind}
+            {app.category ? t(RY_CATEGORY_LABEL[app.category] ?? app.category) : app.kind}
             {app.latest_version ? " · " + app.latest_version : ""}
           </small>
         </div>
@@ -375,11 +380,11 @@ function AppCard({
       </div>
       {(app.alternative_to || builtin) && (
         <div className="ry-card-badges">
-          {builtin && <span className="ry-pill builtin">встроено</span>}
+          {builtin && <span className="ry-pill builtin">{t("встроено")}</span>}
           {app.alternative_to && (
             <span className="ry-pill">
-              вместо {app.alternative_to.name} ·{" "}
-              {app.alternative_to.relation === "direct" ? "прямая" : "частичная"}
+              {t("вместо {name}", { name: app.alternative_to.name })} ·{" "}
+              {app.alternative_to.relation === "direct" ? t("прямая") : t("частичная")}
             </span>
           )}
           {builtin && (
@@ -390,7 +395,7 @@ function AppCard({
                 onOpenBuiltin(app);
               }}
             >
-              Открыть
+              {t("Открыть")}
             </button>
           )}
         </div>
@@ -401,7 +406,8 @@ function AppCard({
 
 export default function StoreApp() {
   const { open, notify } = useOS();
-  const [tab, setTab] = useState<"catalog" | "mine">("catalog");
+  const { t } = useI18n();
+  const [tab, setTab] = useState<"catalog" | "mine" | "list">("catalog");
   const [q, setQ] = useState("");
   const [dq, setDq] = useState("");
   const [os, setOs] = useState<OsFilter>(detectOs);
@@ -460,9 +466,10 @@ export default function StoreApp() {
   function install(app: RyApp) {
     setInstalled((v) => ({ ...v, [app.id]: app }));
     notify(
-      app.name +
-        " — в «Моих приложениях». Настоящая установка в RustOS: " +
-        app.install,
+      t("Приложение добавлено в «Мои приложения»: {name}. Настоящая установка в RustOS: {cmd}", {
+        name: app.name,
+        cmd: app.install,
+      }),
     );
   }
   function remove(id: string) {
@@ -472,7 +479,7 @@ export default function StoreApp() {
       delete next[id];
       return next;
     });
-    notify(name + " удалён из «Моих приложений»");
+    notify(t("{name} удалён из «Моих приложений»", { name }));
   }
   function openApp(app: RyApp) {
     if (isBuiltin(app.id)) open(app.id as Id);
@@ -487,10 +494,10 @@ export default function StoreApp() {
           <h2>
             Rustic Store <span>× Rustyard</span>
           </h2>
-          <small>Открытый каталог Rust-приложений · rustyard.store</small>
+          <small>{t("Открытый каталог Rust-приложений · rustyard.store")}</small>
         </div>
         <span className={"ry-status " + (offline ? "off" : "")}>
-          {offline ? "офлайн-каталог" : "API Rustyard"}
+          {offline ? t("офлайн-каталог") : "API Rustyard"}
         </span>
       </div>
 
@@ -510,17 +517,23 @@ export default function StoreApp() {
               className={tab === "catalog" ? "selected" : ""}
               onClick={() => setTab("catalog")}
             >
-              Каталог
+              {t("Каталог")}
             </button>
             <button
               className={tab === "mine" ? "selected" : ""}
               onClick={() => setTab("mine")}
             >
-              Мои приложения ({installedList.length})
+              {t("Мои приложения ({n})", { n: installedList.length })}
+            </button>
+            <button
+              className={tab === "list" ? "selected" : ""}
+              onClick={() => setTab("list")}
+            >
+              Список RustonOS · 73
             </button>
             <div className="grow" />
             <a className="ry-link" href={RY_SITE} target="_blank" rel="noreferrer">
-              rustyard.store <ArrowUpRight size={14} />
+              rustyard.store <ArrowUpRight size={14} className="rtl-flip" />
             </a>
           </div>
 
@@ -530,7 +543,7 @@ export default function StoreApp() {
                 <label className="ry-search">
                   <Search size={17} />
                   <input
-                    placeholder="Что заменить? vscode, idm, task manager…"
+                    placeholder={t("Что заменить? vscode, idm, task manager…")}
                     value={q}
                     onChange={(e) => setQ(e.target.value)}
                   />
@@ -539,12 +552,13 @@ export default function StoreApp() {
                   className="ry-select"
                   value={os}
                   onChange={(e) => setOs(e.target.value as OsFilter)}
-                  title="Система"
+                  title={t("Система")}
+                  aria-label={t("Система")}
                 >
                   <option value="windows">Windows</option>
                   <option value="macos">macOS</option>
                   <option value="linux">Linux</option>
-                  <option value="all">Все системы</option>
+                  <option value="all">{t("Все системы")}</option>
                 </select>
               </div>
               <div className="ry-cats">
@@ -552,7 +566,7 @@ export default function StoreApp() {
                   className={cat === "" ? "selected" : ""}
                   onClick={() => setCat("")}
                 >
-                  Все
+                  {t("Все")}
                 </button>
                 {cats.map((c) => (
                   <button
@@ -560,7 +574,7 @@ export default function StoreApp() {
                     className={cat === c.id ? "selected" : ""}
                     onClick={() => setCat(cat === c.id ? "" : c.id)}
                   >
-                    {RY_CATEGORY_LABEL[c.id] ?? c.id}
+                    {t(RY_CATEGORY_LABEL[c.id] ?? c.id)}
                     <small>{c.apps}</small>
                   </button>
                 ))}
@@ -570,16 +584,14 @@ export default function StoreApp() {
                 <>
                   <div className="ry-hero">
                     <div className="ry-hero-copy">
-                      <span className="ry-hero-kicker">Rustyard · встроено в RustonOS</span>
-                      <h3>Магазин приложений на Rust</h3>
+                      <span className="ry-hero-kicker">{t("Rustyard · встроено в RustonOS")}</span>
+                      <h3>{t("Магазин приложений на Rust")}</h3>
                       <p>
-                        Открытый магазин и пакетный менеджер Rust-программ для
-                        Windows, macOS и Linux. Rustic Store читает его каталог
-                        напрямую через открытый API.
+                        {t("Открытый магазин и пакетный менеджер Rust-программ для Windows, macOS и Linux. Rustic Store читает его каталог напрямую через открытый API.")}
                       </p>
                       <div className="ry-hero-actions">
                         <a href={RY_SITE} target="_blank" rel="noreferrer">
-                          <ArrowUpRight size={15} /> Открыть rustyard.store
+                          <ArrowUpRight size={15} className="rtl-flip" /> {t("Открыть rustyard.store")}
                         </a>
                         <a
                           href="https://github.com/rustyardorg/rustyard"
@@ -592,9 +604,9 @@ export default function StoreApp() {
                     </div>
                   </div>
                   <div className="ry-listhead ry-feathead">
-                    <h3>Встроено в RustonOS</h3>
+                    <h3>{t("Встроено в RustonOS")}</h3>
                     <span className="ry-count">
-                      веб-версии приложений из Rustyard
+                      {t("веб-версии приложений из Rustyard")}
                     </span>
                   </div>
                   <div className="ry-featured">
@@ -606,7 +618,7 @@ export default function StoreApp() {
                             <b>{app.name}</b>
                             <small title={app.description}>
                               {app.category
-                                ? RY_CATEGORY_LABEL[app.category] ?? app.category
+                                ? t(RY_CATEGORY_LABEL[app.category] ?? app.category)
                                 : app.kind}{" "}
                               ·{" "}
                               {app.platforms
@@ -617,10 +629,10 @@ export default function StoreApp() {
                         </div>
                         <div className="ry-feature-actions">
                           <button onClick={() => open(app.id as Id)}>
-                            Открыть
+                            {t("Открыть")}
                           </button>
                           <button onClick={() => setDetail(app)}>
-                            Подробнее
+                            {t("Подробнее")}
                           </button>
                         </div>
                       </div>
@@ -632,17 +644,20 @@ export default function StoreApp() {
               <div className="ry-listhead">
                 <h3>
                   {dq
-                    ? `Поиск: «${dq}»`
+                    ? t("Поиск: «{query}»", { query: dq })
                     : cat
-                      ? RY_CATEGORY_LABEL[cat] ?? cat
-                      : "Популярное в Rustyard"}
+                      ? t(RY_CATEGORY_LABEL[cat] ?? cat)
+                      : t("Популярное в Rustyard")}
                 </h3>
                 <span className="ry-count">
-                  {loading ? "загрузка…" : `${items.length} приложений`}
+                  {loading
+                    ? t("загрузка…")
+                    : t("Приложений: {n}", { n: items.length })}
                 </span>
                 <button
                   className="ry-refresh"
-                  title="Обновить"
+                  title={t("Обновить")}
+                  aria-label={t("Обновить")}
                   onClick={() => setReload(reload + 1)}
                 >
                   <RefreshCw size={15} />
@@ -650,9 +665,9 @@ export default function StoreApp() {
               </div>
               {offline && (
                 <div className="ry-note">
-                  API Rustyard недоступен — показан офлайн-снимок каталога.
+                  {t("API Rustyard недоступен — показан офлайн-снимок каталога.")}
                   <button onClick={() => setReload(reload + 1)}>
-                    <RefreshCw size={13} /> Повторить
+                    <RefreshCw size={13} /> {t("Повторить")}
                   </button>
                 </div>
               )}
@@ -675,19 +690,19 @@ export default function StoreApp() {
                 </div>
               ) : (
                 <div className="empty">
-                  Ничего не найдено. Попробуйте «vscode», «download manager» или
-                  «task manager».
+                  {t("Ничего не найдено. Попробуйте «vscode», «download manager» или «task manager».")}
                 </div>
               )}
             </>
           )}
 
+          {tab === "list" && <UpstreamCatalog />}
+
           {tab === "mine" && (
             <>
               <p className="sub">
-                Встроенные веб-версии приложений из Rustyard и всё, что вы отметили
-                кнопкой «Установить». Настоящая установка на компьютер выполняется
-                командой <code>rustyard install &lt;id&gt;</code>.
+                {t("Встроенные веб-версии приложений из Rustyard и всё, что вы отметили кнопкой «Установить». Настоящая установка на компьютер выполняется командой")}{" "}
+                <code>rustyard install &lt;id&gt;</code>.
               </p>
               {installedList.length ? (
                 <div className="ry-grid">
@@ -702,7 +717,7 @@ export default function StoreApp() {
                 </div>
               ) : (
                 <div className="empty">
-                  Пока пусто. Откройте каталог и установите что-нибудь из Rustyard.
+                  {t("Пока пусто. Откройте каталог и установите что-нибудь из Rustyard.")}
                 </div>
               )}
             </>

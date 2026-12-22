@@ -41,7 +41,7 @@ rm -rf "$WORK" "$OUT"
 mkdir -p "$WORK" "$MNT" "$OUT"
 
 # Пакеты rootfs. Рекомендации apt отключены, поэтому всё нужное перечислено явно.
-PKGS="systemd-sysv udev dbus ca-certificates fonts-dejavu-core xkb-data \
+PKGS="systemd-sysv udev dbus ca-certificates fonts-dejavu-core fonts-noto-core fonts-noto-cjk xkb-data \
 xserver-xorg-core xserver-xorg-legacy xserver-xorg-video-fbdev xserver-xorg-video-vesa \
 xserver-xorg-input-libinput xinit x11-xserver-utils openbox libgl1-mesa-dri libegl1 libgles2 \
 chromium python3 iproute2"
@@ -71,17 +71,25 @@ printf '%s\n' "$(cat /proc/sys/kernel/random/uuid | tr -d '-')" > "$ROOTFS/etc/m
 
 # Пользователь ruston (пароль ruston) и root (пароль ruston; для alpha).
 chroot "$ROOTFS" useradd -m -s /bin/bash ruston
-echo 'ruston:ruston' | chroot "$ROOTFS" chpasswd
-echo 'root:ruston' | chroot "$ROOTFS" chpasswd
+# No shipped default passwords: the desktop user gets a random password per
+# build (override with RUSTONOS_RUSTON_PASSWORD when a known one is needed for
+# serial/debug login), and root is locked. Graphical autologin still works.
+RUSTON_PASSWORD="${RUSTONOS_RUSTON_PASSWORD:-$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')}"
+echo "ruston:$RUSTON_PASSWORD" | chroot "$ROOTFS" chpasswd
+chroot "$ROOTFS" passwd -l root >/dev/null
 
 # Ядро RustonOS
 install -m 0644 "$BZIMAGE" "$ROOTFS/boot/vmlinuz-$KERNEL_RELEASE"
 [ -f "$SYSMAP" ] && install -m 0644 "$SYSMAP" "$ROOTFS/boot/System.map-$KERNEL_RELEASE"
 [ -f "$KCONFIG" ] && install -m 0644 "$KCONFIG" "$ROOTFS/boot/config-$KERNEL_RELEASE"
 
-# Оверлей (systemd units, Xwrapper, .bash_profile, session.sh)
+# Оверлей (systemd units, Xwrapper, .bash_profile, session.sh, appd)
 cp -a "$DISTRO/rootfs-overlay/." "$ROOTFS/"
-chmod 0755 "$ROOTFS/opt/rustonos/session.sh"
+chmod 0755 "$ROOTFS/opt/rustonos/session.sh" \
+          "$ROOTFS/opt/rustonos/appd.py" \
+          "$ROOTFS/usr/local/bin/rustonos-apps"
+# Единый каталог 73 приложений: в образ и в веб-оболочку (офлайн).
+install -m 0644 "$ROOT/apps/catalog.json" "$ROOTFS/opt/rustonos/catalog.json"
 
 # Веб-оболочка (собранный dist/)
 mkdir -p "$ROOTFS/opt/rustonos"
@@ -93,7 +101,7 @@ chown -R "$RUSTON_UID:$RUSTON_GID" "$ROOTFS/home/ruston"
 
 log "systemd: включаю сервисы"
 chroot "$ROOTFS" systemctl enable \
-  rustonos-web.service systemd-networkd.service \
+  rustonos-web.service rustonos-appd.service systemd-networkd.service \
   getty@tty1.service serial-getty@ttyS0.service
 chroot "$ROOTFS" systemctl mask systemd-firstboot.service >/dev/null 2>&1 || true
 chroot "$ROOTFS" systemctl disable apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
@@ -166,7 +174,8 @@ base: Debian $SUITE (minbase)
 kernel: $KERNEL_RELEASE
 display: Xorg + openbox + Chromium kiosk (http://127.0.0.1:8080/)
 web_shell: /opt/rustonos (RustonOS web prototype)
-login: ruston / ruston (autologin on tty1); root autologin on ttyS0
+app_catalog: /opt/rustonos/catalog.json (73 apps), installer: rustonos-appd.service on 127.0.0.1:8081
+login: ruston (autologin on tty1; random per-build password, override via RUSTONOS_RUSTON_PASSWORD); root locked; serial console asks for credentials
 boot: BIOS/MBR GRUB, root=/dev/vda1 (virtio-blk)
 built_at_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
