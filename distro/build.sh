@@ -161,9 +161,10 @@ for _ in $(seq 1 50); do [ -b "$PART" ] && break; sleep 0.2; done
 [ -b "$PART" ] || { echo "Не появился раздел $PART" >&2; exit 1; }
 
 mkfs.ext4 -q -F -L rustonos-root -O '^orphan_file,^metadata_csum_seed' "$PART"
-# UUID root вместо /dev/vda1: образ грузится и на virtio-blk (QEMU), и на SATA/AHCI (VirtualBox).
-ROOT_UUID="$(blkid -s UUID -o value "$PART")"
-[ -n "$ROOT_UUID" ] || { echo "Не удалось получить UUID корня" >&2; exit 1; }
+# PARTUUID раздела вместо /dev/vda1: образ грузится и на virtio-blk (QEMU), и на SATA/AHCI (VirtualBox).
+# Без initramfs ядро умеет root=PARTUUID=..., но не root=UUID=... (UUID файловой системы).
+ROOT_PARTUUID="$(blkid -s PARTUUID -o value "$PART")"
+[ -n "$ROOT_PARTUUID" ] || { echo "Не удалось получить PARTUUID корня" >&2; exit 1; }
 mount "$PART" "$MNT"
 cp -a "$ROOTFS/." "$MNT/"
 
@@ -177,7 +178,7 @@ insmod ext2
 search --no-floppy --file --set=root /boot/vmlinuz-$KERNEL_RELEASE
 menuentry "RustonOS alpha (Linux $KERNEL_RELEASE)" {
   echo "Booting RustonOS alpha..."
-  linux /boot/vmlinuz-$KERNEL_RELEASE root=UUID=$ROOT_UUID rw rootfstype=ext4 rootwait console=tty0 console=ttyS0,115200 loglevel=4
+  linux /boot/vmlinuz-$KERNEL_RELEASE root=PARTUUID=$ROOT_PARTUUID rw rootfstype=ext4 rootwait console=tty0 console=ttyS0,115200 loglevel=4
 }
 EOF
 
@@ -202,7 +203,7 @@ web_shell: /opt/rustonos (RustonOS web prototype)
 app_catalog: /opt/rustonos/catalog.json (73 apps), installer: rustonos-appd.service on 127.0.0.1:8081
 sysd: rustonos-sysd.service on 127.0.0.1:8082$( [ -f "$ROOTFS/opt/rustonos/rustonos-sysd" ] && printf ' (native Rust)' || printf ' (not built)' )
 login: ruston (autologin on tty1; random per-build password, override via RUSTONOS_RUSTON_PASSWORD); root locked; serial console asks for credentials
-boot: BIOS/MBR GRUB, root=UUID, virtio-blk (QEMU) or SATA/AHCI (VirtualBox)
+boot: BIOS/MBR GRUB, root=PARTUUID, virtio-blk (QEMU) or SATA/AHCI (VirtualBox)
 images: rustonos-alpha.qcow2 (QEMU), rustonos-alpha.vdi (VirtualBox)
 built_at_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF

@@ -14,7 +14,7 @@
 - **Оболочка:** `/opt/rustonos` (веб-сборка) раздаётся локальным `python3 -m http.server` на `127.0.0.1:8080` (systemd unit `rustonos-web.service`); Chromium открывает `http://127.0.0.1:8080/` в kiosk-режиме.
 - **Сервисы:** `rustonos-appd.service` — установщик 73 приложений на `127.0.0.1:8081`; `rustonos-sysd.service` — нативный Rust-демон (`/opt/rustonos/rustonos-sysd`, собирается в CI `cargo build --release -p rustonos-sysd`) на `127.0.0.1:8082`: метрики `/proc`, питание. Если бинарник не передан при локальной сборке, юнит sysd опускается.
 - **Автозапуск:** автологин `ruston` на `tty1` → `startx /opt/rustonos/session.sh`. Пароль `ruston` генерируется случайным при каждой сборке (переопределяется `RUSTONOS_RUSTON_PASSWORD`), `root` заблокирован; serial-консоль пароля не подставляет.
-- **Загрузчик:** GRUB (i386-pc) в MBR; раздел 1 (ext4, метка `rustonos-root`) — корень; в `grub.cfg` — `root=UUID=...`, поэтому образ грузится и с virtio-blk (QEMU), и с SATA/AHCI (VirtualBox).
+- **Загрузчик:** GRUB (i386-pc) в MBR; раздел 1 (ext4, метка `rustonos-root`) — корень; в `grub.cfg` — `root=PARTUUID=...` (без initramfs ядро не умеет `root=UUID=`), поэтому образ грузится и с virtio-blk (QEMU), и с SATA/AHCI (VirtualBox).
 - Initramfs для загрузки не нужен: ext4, virtio-blk и AHCI/SATA встроены в ядро.
 
 ## Сборка

@@ -24,7 +24,7 @@
 - **`rustonos-appd`** — установщик приложений из вшитого каталога 73 позиций на `127.0.0.1:8081` (с CORS для `http://127.0.0.1:8080`, чтобы кнопки «Установить» работали из kiosk-браузера);
 - автологин `ruston` на tty1 → `startx` → Chromium открывает `http://127.0.0.1:8080/` на весь экран: обои, верхняя панель, док, Rustic AI и остальные приложения;
 - запуск в QEMU: `qemu-system-x86_64 -m 3072 -smp 2 -vga std -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio -netdev user,id=n0 -device virtio-net-pci,netdev=n0`;
-- запуск в VirtualBox: `distro\run-vbox.cmd` (или `.\distro\run-vbox.ps1`) — VM с SATA/AHCI, VMSVGA и VDI-диском; root в GRUB ищется по `root=UUID=…`, поэтому образ работает и на virtio, и на SATA.
+- запуск в VirtualBox: `distro\run-vbox.cmd` (или `.\distro\run-vbox.ps1`) — VM с SATA/AHCI, VMSVGA и VDI-диском; root в GRUB ищется по `root=PARTUUID=…` (без initramfs ядро понимает именно PARTUUID, а не UUID ФС), поэтому образ работает и на virtio, и на SATA.
 
 Ограничения alpha: только BIOS/MBR; драйверы реального ПК (NVMe, Wi-Fi, GPU NVIDIA) не включены; установщика на диск и UEFI пока нет.
 
