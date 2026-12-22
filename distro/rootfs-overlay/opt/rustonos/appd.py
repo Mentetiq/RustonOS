@@ -30,6 +30,27 @@ ALLOWED_ORIGINS = {
     "http://127.0.0.1:4173",
     "http://localhost:4173",
 }
+# Fixed allowlist of native GUI binaries that the web shell may launch.
+# The request body supplies only a catalog id; never a command or argument.
+LAUNCH = {
+    "firefox": "firefox-esr",
+    "wezterm": "wezterm",
+    "zed": "zed",
+    "lapce": "lapce",
+    "ruffle": "ruffle",
+    "rusty-painter": "rusty-painter",
+    "pixelorama": "pixelorama",
+    "skykeep": "skykeep",
+    "kalker": "kalker",
+    "blue-recorder": "blue-recorder",
+    "apexshot": "apexshot",
+    "rusnapshot": "rusnapshot",
+    "rustdesk": "rustdesk",
+    "odilia": "odilia",
+    "ferrokey": "ferrokey",
+    "clash-verge-rev": "clash-verge",
+    "yoinks": "yoinks",
+}
 
 CATALOG = {}
 BY_ID = {}
@@ -254,12 +275,33 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return self._json(403, {"error": "forbidden"})
         path = urlparse(self.path).path
-        if path not in ("/api/install", "/api/remove"):
+        if path not in ("/api/install", "/api/remove", "/api/launch"):
             return self._json(404, {"error": "not found"})
         try:
             data = self._body()
         except (ValueError, json.JSONDecodeError):
             return self._json(400, {"error": "bad json"})
+        if path == "/api/launch":
+            app_id = data.get("id")
+            if not isinstance(app_id, str) or not SAFE.match(app_id) or app_id not in LAUNCH:
+                return self._json(404, {"error": "unknown app"})
+            binary = LAUNCH[app_id]
+            if not shutil.which(binary):
+                return self._json(409, {"error": "not installed", "binary": binary})
+            runuser = shutil.which("runuser") or "/usr/sbin/runuser"
+            cmd = [
+                runuser, "-u", "ruston", "--",
+                "env", "DISPLAY=:0", "HOME=/home/ruston",
+                "XAUTHORITY=/home/ruston/.Xauthority",
+                "XDG_RUNTIME_DIR=/run/user/1000", binary,
+            ]
+            try:
+                subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True, cwd="/home/ruston")
+            except OSError as exc:
+                return self._json(500, {"error": str(exc)})
+            log(f"launch {app_id}: {binary}")
+            return self._json(200, {"ok": True, "id": app_id, "binary": binary})
         ids = data.get("ids")
         if not isinstance(ids, list) or not ids or len(ids) > 60:
             return self._json(400, {"error": "ids must be a list of 1..60 strings"})

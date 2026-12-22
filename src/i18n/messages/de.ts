@@ -16,7 +16,7 @@
 
   "Файлы, документы и корзина": "Dateien, Dokumente und Papierkorb",
   "Интернет и стартовая страница Rustyard": "Internet und die Rustyard-Startseite",
-  "Rustic Store × Rustyard: каталог приложений": "Rustic Store × Rustyard: App-Katalog",
+  "Rustic Store × Rustyard: каталог приложений": "Rustyard: App-Katalog",
   "Персонализация, язык и набор приложений": "Personalisierung, Sprache und App-Auswahl",
   "Командная оболочка с базовыми командами": "Befehlszeile mit Basisbefehlen",
   "Открытые окна и сведения о системе": "Offene Fenster und Systeminfos",
@@ -74,9 +74,9 @@
   "Документы": "Dokumente",
   "Корзина": "Papierkorb",
   "Приложение «{name}» не установлено. Добавьте его в настройки или Rustic Store.":
-    "„{name}“ ist nicht installiert. Füge es in den Einstellungen oder im Rustic Store hinzu.",
+    "„{name}“ ist nicht installiert. Füge es in den Einstellungen oder im Rustyard hinzu.",
   "Приложение «{name}» не установлено. Добавьте его в настройках или Rustic Store.":
-    "„{name}“ ist nicht installiert. Füge es in den Einstellungen oder im Rustic Store hinzu.",
+    "„{name}“ ist nicht installiert. Füge es in den Einstellungen oder im Rustyard hinzu.",
 
   "Настройка системы": "Systemeinrichtung",
   "Язык": "Sprache",
@@ -98,7 +98,7 @@
 
   "Что установить?": "Was möchtest du installieren?",
   "Отметьте приложения, которые нужны с первого дня. Остальные можно добавить позже в настройках или Rustic Store.":
-    "Wähle die Apps aus, die du von Anfang an brauchst. Den Rest kannst du später in den Einstellungen oder im Rustic Store hinzufügen.",
+    "Wähle die Apps aus, die du von Anfang an brauchst. Den Rest kannst du später in den Einstellungen oder im Rustyard hinzufügen.",
   "Выбрано: {n} из {total}": "Ausgewählt: {n} von {total}",
   "Приложений: {n}": "Apps: {n}",
 
@@ -116,7 +116,7 @@
   "RustonOS настроен. Рабочий стол уже ждёт вас.":
     "RustonOS ist eingerichtet. Dein Desktop wartet bereits.",
   "Набор приложений и язык можно изменить в Ruston Settings.":
-    "App-Auswahl und Sprache kannst du in den Ruston Settings ändern.",
+    "App-Auswahl und Sprache kannst du in den Settings ändern.",
   "Нажмите Enter, чтобы войти": "Enter drücken, um fortzufahren",
   "Предпросмотр рабочего стола": "Desktop-Vorschau",
   "Ваша система, как вам нравится.": "Dein System, ganz nach deinem Geschmack.",
@@ -153,7 +153,7 @@
   "Трей": "Infobereich",
   "Громкость": "Lautstärke",
   "Батарея": "Akku",
-  "Открыть Ruston Settings": "Ruston Settings öffnen",
+  "Открыть Ruston Settings": "Settings öffnen",
   "ГБ": "GB",
   "Время работы": "Laufzeit",
   "Перезагрузка…": "Neustart…",
@@ -179,6 +179,19 @@
   "Свободно: {v} ГБ": "Frei: {v} GB",
   "Открытые окна: {n}": "Offene Fenster: {n}",
   "Собственный демон Rust недоступен — показаны данные браузера.": "Der native Rust-Daemon ist nicht verfügbar – es werden Browserdaten angezeigt.",
+  "Отметьте приложения с GitHub, которые нужны с первого дня. Остальные можно добавить позже в Rustyard.": "Wählen Sie die GitHub-Apps, die Sie von Anfang an brauchen. Den Rest können Sie später in Rustyard hinzufügen.",
+  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, rustyfiles und Rustyard werden immer installiert – sie lassen sich weder deaktivieren noch entfernen. Andere Apps stammen aus dem GitHub-Katalog; die vollständige Liste der 73 Einträge öffnet sich in Rustyard → „RustonOS-Liste · 73“.",
+  "Ядро · всегда установлено": "Kern · immer installiert",
+  "Нативное приложение из каталога GitHub": "Native Anwendung aus dem GitHub-Katalog",
+  "Веб-прототип показывает карточку приложения; в образе RustonOS его ставит Rustyard или пакетный менеджер.": "Der Web-Prototyp zeigt eine App-Karte; im RustonOS-Image wird sie von Rustyard oder dem Paketmanager installiert.",
+  "Открыть в Rustyard": "In Rustyard öffnen",
+  "Наш проект на GitHub": "Unser Projekt auf GitHub",
+  "Набор приложений с GitHub": "App-Suite von GitHub",
+  "Приложение с GitHub": "App von GitHub",
+  "Системный компонент RustonOS": "RustonOS-Systemkomponente",
+  "Запустить": "Starten",
+  "Запущено": "Gestartet",
+  "Не удалось запустить приложение.": "Die Anwendung konnte nicht gestartet werden.",
 };
 
 export default de;

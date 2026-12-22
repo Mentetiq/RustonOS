@@ -25,13 +25,12 @@ import {
   SlidersHorizontal,
   Square,
   Sun,
-  Trash2,
   Volume2,
   Wifi,
   X,
   Zap,
 } from "lucide-react";
-import { Crab, Folder, Icon, Star, type Id } from "../icons";
+import { Crab, Icon, Star, type Id } from "../icons";
 import {
   CATALOG,
   CATEGORIES,
@@ -417,7 +416,7 @@ function AppsStep({
   return (
     <>
       <p className="w-sub">
-        {t("Отметьте приложения, которые нужны с первого дня. Остальные можно добавить позже в настройках или Rustic Store.")}
+        {t("Отметьте приложения с GitHub, которые нужны с первого дня. Остальные можно добавить позже в Rustyard.")}
       </p>
 
       <div className="w-presets" role="group" aria-label={t("Набор приложений")}>
@@ -443,9 +442,7 @@ function AppsStep({
       </div>
 
       <p className="w-core-note">
-        Здесь — встроенные приложения оболочки. Полный каталог из 73 внешних программ и альтернатив
-        (RSCode / Zed / Lapce, rusty-painter / Pixelorama, ArtCraft и др.) открывается в Rustic Store
-        во вкладке «Список RustonOS · 73»; в образе ничего не предустанавливается.
+        {t("Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».")}
       </p>
 
       <div className="w-core">
@@ -463,7 +460,7 @@ function AppsStep({
             </span>
           ))}
         </div>
-        <p className="w-core-note">{t("Эти приложения нужны для работы системы и всегда установлены.")}</p>
+        <p className="w-core-note">{t("Ядро · всегда установлено")}</p>
       </div>
 
       {CATEGORIES.map((cat) => {
@@ -677,11 +674,6 @@ const AI_ACTIONS = [
   ["Открыть сайт", Globe, "#78ceff"],
 ] as const;
 
-const SHORTCUTS = ["Домашняя", "Документы", "Корзина"] as const;
-
-/** Mirrors the shell's pinned dock apps (App.tsx): Files, Browser, Store, Clock; Settings last. */
-const DOCK_PINNED: Id[] = ["files", "browser", "store", "clock"];
-
 function DesktopPreview({ draft, step }: { draft: SetupDraft; step: number }) {
   const { t, appNames, formatDate, formatTime } = useI18n();
   const [now, setNow] = useState(() => new Date());
@@ -691,18 +683,10 @@ function DesktopPreview({ draft, step }: { draft: SetupDraft; step: number }) {
   }, []);
 
   const ordered = CATALOG.filter((a) => draft.installed.includes(a.id)).map((a) => a.id);
-  const pinned = DOCK_PINNED.filter((id) => ordered.includes(id));
-  const extras = ordered
-    .filter((id) => id !== "settings" && !DOCK_PINNED.includes(id))
-    .slice(0, Math.max(0, 8 - pinned.length));
-  const dock: ("menu" | Id)[] = [
-    "menu",
-    ...pinned,
-    ...extras,
-    ...(ordered.includes("settings") ? (["settings"] as Id[]) : []),
-  ];
-  // The shell opens Rustic AI on a fresh desktop, so it appears only when AI is installed.
-  const showAi = ordered.includes("ai");
+  // Mirrors the shell dock: all installed catalog apps in catalog order.
+  const dock: ("menu" | Id)[] = ["menu", ...ordered];
+  // The shell opens Qwark on a fresh desktop, so the window appears only when selected.
+  const showAi = ordered.includes("qwark");
 
   const day = formatDate(now, { weekday: "short", day: "numeric", month: "short" })
     .replace(".", "")
@@ -751,28 +735,13 @@ function DesktopPreview({ draft, step }: { draft: SetupDraft; step: number }) {
               </span>
             </div>
 
-            <div className="w-shortcuts">
-              {SHORTCUTS.map((key, i) => (
-                <span className="w-shortcut" key={key}>
-                  <span className="w-shortcut-icon">
-                    {i === 2 ? (
-                      <Trash2 className="w-shortcut-trash" fill="#ddd9" strokeWidth={1.5} />
-                    ) : (
-                      <Folder home={i === 0} />
-                    )}
-                  </span>
-                  <span className="w-shortcut-label">{t(key)}</span>
-                </span>
-              ))}
-            </div>
-
             {showAi && (
               <div className="w-ai">
                 <div className="w-ai-bar">
                   <span className="w-ai-mini">
                     <Star />
                   </span>
-                  <span className="w-ai-title">{appNames.ai}</span>
+                  <span className="w-ai-title">{appNames.qwark}</span>
                   <span className="w-ai-grow" />
                   <span className="w-ai-ctl">
                     <Minus />
@@ -825,14 +794,12 @@ function DesktopPreview({ draft, step }: { draft: SetupDraft; step: number }) {
             <div className="w-dock">
               {dock.map((id) => (
                 <span
-                  className={
-                    "w-dock-item" + (id === "files" || id === "settings" ? " split" : "")
-                  }
+                  className="w-dock-item"
                   key={id}
                 >
                   <span className="w-dock-icon">
                     <Icon id={id} />
-                    {id === "ai" && showAi && <i className="w-dock-dot" />}
+                    {id === "qwark" && showAi && <i className="w-dock-dot" />}
                   </span>
                 </span>
               ))}

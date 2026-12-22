@@ -411,7 +411,7 @@ export function defaultShellUi(): ShellUi {
       reduceMotion: false,
     },
     desktop: {
-      showShortcuts: true,
+      showShortcuts: false,
       shortcutSide: "left",
       shortcutsSingleClick: false,
       doubleClickTitle: "maximize",

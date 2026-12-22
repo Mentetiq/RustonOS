@@ -276,7 +276,7 @@ export default function SettingsApp() {
       <iframe
         ref={frameRef}
         src="./settings/index.html?embed=1"
-        title="Ruston Settings"
+        title="Settings"
       />
     </div>
   );

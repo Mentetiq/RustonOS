@@ -19,18 +19,35 @@ import {
   Package,
   Camera,
 } from "lucide-react";
-export const names = {
+import catalogData from "../apps/catalog.json";
+
+type RawCatalogApp = { id: string; name: string };
+
+/**
+ * Display names for every app. Real catalog apps come from apps/catalog.json
+ * and keep their upstream names; only our own system components are renamed.
+ * Legacy ids stay in the map so old saved windows/localStorage never crash.
+ */
+const catalogNames: Record<string, string> = Object.fromEntries(
+  (catalogData as { apps: RawCatalogApp[] }).apps.map((a) => [a.id, a.name]),
+);
+
+export const catalogIds: string[] = Object.keys(catalogNames);
+
+const legacyNames: Record<string, string> = {
+  rustyard: "Rustyard",
+  settings: "Settings",
+  clock: "Clock",
+  qwark: "Qwark",
+  rustyfiles: "rustyfiles",
   files: "Rustic Files",
   browser: "Rustic Browser",
   terminal: "Rustic Terminal",
   ai: "Rustic AI",
   code: "Rustic Code",
   notes: "Rustic Notes",
-  music: "Rustic Music",
-  store: "Rustic Store",
-  settings: "Ruston Settings",
+  store: "Rustyard",
   calculator: "Калькулятор",
-  clock: "Часы",
   monitor: "Rustic Monitor",
   gallery: "Rustic Gallery",
   calendar: "Календарь",
@@ -40,14 +57,18 @@ export const names = {
   vault: "Rustic Vault",
   archive: "Archive",
   screenshot: "Screenshot",
-  argus: "Argus",
-  prism: "Prism",
-  rustyfiles: "rustyfiles",
   search: "Поиск",
   zip: "Скачать ZIP",
 };
-export type Id = keyof typeof names;
+
+export const names: Record<string, string> = {
+  ...catalogNames,
+  ...legacyNames,
+};
+
+export type Id = string;
 export const ids = Object.keys(names) as Id[];
+
 export function Star() {
   return (
     <svg viewBox="0 0 72 66" width="100%" height="100%" aria-hidden>
@@ -97,7 +118,8 @@ export function Folder({ home = false }: { home?: boolean }) {
     </svg>
   );
 }
-const designs = {
+const designs: Record<string, readonly [typeof Compass, string]> = {
+  files: [Compass, "#58e4ff,#0755ee"],
   browser: [Compass, "#58e4ff,#0755ee"],
   terminal: [Terminal, "#444652,#101017"],
   code: [CodeXml, "#52acff,#2551d4"],
@@ -120,13 +142,32 @@ const designs = {
   rustyfiles: [Activity, "#ffb347,#1f2228"],
   zip: [Download, "#7a9eff,#5758ed"],
   search: [Search, "#b0bcce,#353745"],
-} as const;
+};
+
+const catalogLogo = new Set(catalogIds);
+
+/** Real catalog apps use their upstream logos from public/settings/assets/logos. */
+export function catalogLogoUrl(id: string): string | null {
+  if (!catalogLogo.has(id)) return null;
+  return id === "argus"
+    ? "./settings/assets/logos/argus.svg"
+    : `./settings/assets/logos/${id}.png`;
+}
+
 const brandIcons: Partial<Record<Id, string>> = {
   argus: "./apps/argus-48.svg",
   prism: "./apps/prism.png",
   rustyfiles: "./apps/rustyfiles.png",
 };
+
 export function Icon({ id }: { id: Id | "menu" }) {
+  const logo = id !== "menu" ? catalogLogoUrl(id) : null;
+  if (logo)
+    return (
+      <span className="tile brandTile">
+        <img src={logo} alt="" draggable={false} />
+      </span>
+    );
   const src = id !== "menu" ? brandIcons[id] : undefined;
   if (src)
     return (
@@ -140,12 +181,8 @@ export function Icon({ id }: { id: Id | "menu" }) {
         <Folder />
       </span>
     );
-  if (id === "ai")
-    return (
-      <span className="tile aiIcon">
-        <Star />
-      </span>
-    );
+  if (id === "ai" || id === "qwark")
+    return <span className="tile aiIcon">{logo ? <img src={logo} alt="" /> : <Star />}</span>;
   if (id === "menu")
     return (
       <span className="tile gridIcon">
@@ -155,7 +192,9 @@ export function Icon({ id }: { id: Id | "menu" }) {
       </span>
     );
   if (id === "notes") return <span className="tile paper" />;
-  const [I, color] = designs[id];
+  const design = designs[id];
+  if (!design) return <span className="tile" />;
+  const [I, color] = design;
   return (
     <span className="tile" style={{ background: `linear-gradient(${color})` }}>
       <I

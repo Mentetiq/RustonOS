@@ -16,7 +16,7 @@
 
   "Файлы, документы и корзина": "Pliki, dokumenty i kosz",
   "Интернет и стартовая страница Rustyard": "Internet i strona startowa Rustyard",
-  "Rustic Store × Rustyard: каталог приложений": "Rustic Store × Rustyard: katalog aplikacji",
+  "Rustic Store × Rustyard: каталог приложений": "Rustyard: katalog aplikacji",
   "Персонализация, язык и набор приложений": "Personalizacja, język i zestaw aplikacji",
   "Командная оболочка с базовыми командами": "Powłoka poleceń z podstawowymi komendami",
   "Открытые окна и сведения о системе": "Otwarte okna i informacje o systemie",
@@ -74,9 +74,9 @@
   "Документы": "Dokumenty",
   "Корзина": "Kosz",
   "Приложение «{name}» не установлено. Добавьте его в настройки или Rustic Store.":
-    "Aplikacja „{name}” nie jest zainstalowana. Dodaj ją w Ustawieniach lub w Rustic Store.",
+    "Aplikacja „{name}” nie jest zainstalowana. Dodaj ją w Ustawieniach lub w Rustyard.",
   "Приложение «{name}» не установлено. Добавьте его в настройках или Rustic Store.":
-    "Aplikacja „{name}” nie jest zainstalowana. Dodaj ją w Ustawieniach lub w Rustic Store.",
+    "Aplikacja „{name}” nie jest zainstalowana. Dodaj ją w Ustawieniach lub w Rustyard.",
 
   "Настройка системы": "Konfiguracja systemu",
   "Язык": "Język",
@@ -98,7 +98,7 @@
 
   "Что установить?": "Co zainstalować?",
   "Отметьте приложения, которые нужны с первого дня. Остальные можно добавить позже в настройках или Rustic Store.":
-    "Zaznacz aplikacje potrzebne od pierwszego dnia. Pozostałe dodasz później w Ustawieniach lub w Rustic Store.",
+    "Zaznacz aplikacje potrzebne od pierwszego dnia. Pozostałe dodasz później w Ustawieniach lub w Rustyard.",
   "Выбрано: {n} из {total}": "Wybrano: {n} z {total}",
   "Приложений: {n}": "Aplikacje: {n}",
 
@@ -116,7 +116,7 @@
   "RustonOS настроен. Рабочий стол уже ждёт вас.":
     "RustonOS jest skonfigurowany. Pulpit już na Ciebie czeka.",
   "Набор приложений и язык можно изменить в Ruston Settings.":
-    "Zestaw aplikacji i język możesz zmienić w Ruston Settings.",
+    "Zestaw aplikacji i język możesz zmienić w Settings.",
   "Нажмите Enter, чтобы войти": "Naciśnij Enter, aby przejść dalej",
   "Предпросмотр рабочего стола": "Podgląd pulpitu",
   "Ваша система, как вам нравится.": "Twój system, po Twojemu.",
@@ -153,7 +153,7 @@
   "Трей": "Zasobnik systemowy",
   "Громкость": "Głośność",
   "Батарея": "Bateria",
-  "Открыть Ruston Settings": "Otwórz Ruston Settings",
+  "Открыть Ruston Settings": "Otwórz Settings",
   "ГБ": "GB",
   "Время работы": "Czas działania",
   "Перезагрузка…": "Ponowne uruchamianie…",
@@ -179,6 +179,19 @@
   "Свободно: {v} ГБ": "Wolne: {v} GB",
   "Открытые окна: {n}": "Otwarte okna: {n}",
   "Собственный демон Rust недоступен — показаны данные браузера.": "Natywny demon Rust jest niedostępny — wyświetlane są dane przeglądarki.",
+  "Отметьте приложения с GitHub, которые нужны с первого дня. Остальные можно добавить позже в Rustyard.": "Wybierz aplikacje z GitHuba potrzebne od pierwszego dnia. Pozostałe dodasz później w Rustyard.",
+  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, rustyfiles i Rustyard są zawsze instalowane — nie można ich wyłączyć ani usunąć. Pozostałe aplikacje pochodzą z katalogu GitHuba; pełna lista 73 pozycji otwiera się w Rustyard → „Lista RustonOS · 73”.",
+  "Ядро · всегда установлено": "Rdzeń · zawsze zainstalowany",
+  "Нативное приложение из каталога GitHub": "Aplikacja natywna z katalogu GitHuba",
+  "Веб-прототип показывает карточку приложения; в образе RustonOS его ставит Rustyard или пакетный менеджер.": "Prototyp webowy pokazuje kartę aplikacji; w obrazie RustonOS instaluje ją Rustyard lub menedżer pakietów.",
+  "Открыть в Rustyard": "Otwórz w Rustyard",
+  "Наш проект на GitHub": "Nasz projekt na GitHubie",
+  "Набор приложений с GitHub": "Zestaw aplikacji z GitHuba",
+  "Приложение с GitHub": "Aplikacja z GitHuba",
+  "Системный компонент RustonOS": "Komponent systemowy RustonOS",
+  "Запустить": "Uruchom",
+  "Запущено": "Uruchomiono",
+  "Не удалось запустить приложение.": "Nie udało się uruchomić aplikacji.",
 };
 
 export default pl;

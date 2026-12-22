@@ -18,7 +18,6 @@ import {
   Minus,
   Square,
   X,
-  Trash2,
   Search,
   Sun,
   Download,
@@ -37,14 +36,16 @@ import {
   RotateCcw,
   PowerOff,
 } from "lucide-react";
-import { ids, Icon, Star, Crab, Folder, type Id } from "./icons";
+import { Icon, Star, Crab, type Id } from "./icons";
 import { Content } from "./apps";
 import { rememberClip } from "./clip";
 import { I18nProvider, useI18n, type I18n } from "./i18n";
 import {
   CATALOG,
+  CATALOG_BY_ID,
   CATALOG_IDS,
   CATEGORIES,
+  EMBEDDED_IDS,
   isCatalogApp,
   normalizeInstalled,
 } from "./appCatalog";
@@ -439,9 +440,9 @@ function Shell({
 
   const [docs, update] = saved<Doc[]>("rustic-docs", () => initialDocs(t));
   const [wins, setWins] = useState<Win[]>(() =>
-      session
+      session || !opt.installed.includes("qwark")
         ? []
-        : [{ id: "ai", x: 0, y: 0, min: false, max: false, desk: 1, serial: 0 }],
+        : [{ id: "qwark", x: 0, y: 0, min: false, max: false, desk: 1, serial: 0 }],
     ),
     [desk, setDesk] = useState(1),
     [panel, panelSet] = useState(""),
@@ -466,7 +467,10 @@ function Shell({
   const openSettingsAfterSetup = useRef(false);
   const installed = opt.installed;
   const isAvailable = (id: Id) =>
-    !CATALOG_IDS.includes(id) || installed.includes(id);
+    id === "search" ||
+    id === "zip" ||
+    EMBEDDED_IDS.has(id) ||
+    (CATALOG_IDS.includes(id) && installed.includes(id));
   const { info: sysInfo, source: sysSource } = useSystemInfo(4000);
 
   const doLock = useCallback(() => {
@@ -679,14 +683,14 @@ function Shell({
       if (!sc.enabled) return;
       const activeWin = wins.find((w) => w.id === active && !w.min);
       const actions: [string, () => void][] = [
-        [sc.aiAssistant, () => open("ai")],
+        [sc.aiAssistant, () => open("qwark")],
         [sc.search, () => open("search")],
         [sc.appsMenu, () => toggle("menu")],
         [sc.quickSettings, () => toggle("quick")],
         [sc.settings, () => open("settings")],
-        [sc.files, () => open("files")],
-        [sc.terminal, () => open("terminal")],
-        [sc.calendar, () => open("calendar")],
+        [sc.files, () => open("rustyfiles")],
+        [sc.terminal, () => open("wezterm")],
+        [sc.calendar, () => open("skykeep")],
         [sc.notifications, () => toggle("bell")],
         [sc.showDesktop, minimizeAll],
         [sc.nextWorkspace, () => setDesk((d) => (d >= 3 ? 1 : d + 1))],
@@ -720,8 +724,8 @@ function Shell({
           },
         ],
         [sc.privateHotkey, () => setPrivateMode((v) => !v)],
-        [sc.clipboard, () => open("clipboard")],
-        [sc.screenshot, () => open("screenshot")],
+        [sc.clipboard, () => open("clipcat")],
+        [sc.screenshot, () => open("apexshot")],
       ];
       for (const [combo, run] of actions) {
         if (combo && comboMatches(e, combo)) {
@@ -789,14 +793,22 @@ function Shell({
   const drag = useRef({ x: 0, y: 0 });
   const match = (s: string) => s.toLowerCase().includes(query.toLowerCase());
   const launcherApps = CATALOG_IDS.filter((id) => installed.includes(id));
-  const results = ids.filter(
+  const searchableIds = Array.from(new Set([...CATALOG_IDS, "search", "zip"]));
+  const results = searchableIds.filter(
     (id) =>
       isAvailable(id) &&
-      match(appNames[id] + " " + id + " " + (keywords[id] ? t(keywords[id]!) : "")),
+      match(
+        appNames[id] +
+          " " +
+          id +
+          " " +
+          (CATALOG_BY_ID[id]?.note ?? "") +
+          " " +
+          (keywords[id] ? t(keywords[id]!) : ""),
+      ),
   );
   const found = docs.filter((d) => !d.trash && match(d.name + " " + d.text));
-  const read = (d: Doc) =>
-    open(d.name.endsWith(".rs") ? "code" : "notes", d.name);
+  const read = (d: Doc) => open("rscode", d.name);
 
   function handleWelcomeExited() {
     const wasReplay = session?.replay;
@@ -825,28 +837,9 @@ function Shell({
     onCompleteSetup(openSettings);
   }
 
-  const shortcuts: { key: string; arg: string }[] = [
-    { key: "Домашняя", arg: "Домашняя" },
-    { key: "Документы", arg: "Документы" },
-    { key: "Корзина", arg: "Корзина" },
-  ];
-
-  // Док показывает ВСЕ установленные приложения: сначала закреплённое ядро
-  // (Файлы, Браузер, Store, Часы), затем остальные в порядке каталога,
-  // Settings — отдельной группой в конце. Никакого лимита в 8 иконок.
-  const dockPinned: Id[] = ["files", "browser", "store", "clock"];
-  const pinnedInstalled = dockPinned.filter((id) => installed.includes(id));
-  const otherInstalled = installed.filter(
-    (id) => id !== "settings" && !dockPinned.includes(id),
-  );
-  const settingsInstalled = installed.includes("settings");
-  const dock: ("menu" | Id)[] = [
-    "menu",
-    ...pinnedInstalled,
-    ...otherInstalled,
-    ...(settingsInstalled ? (["settings"] as Id[]) : []),
-  ];
-  const dockApps = dock.filter((id): id is Id => id !== "menu");
+  // Док показывает ВСЕ установленные приложения в порядке каталога GitHub.
+  // Ядро (rustyfiles, Rustyard, Settings) всегда в списке и не отключается.
+  const dockApps = launcherApps;
 
   const ui = opt.ui;
   const a = ui.appearance;
@@ -984,7 +977,7 @@ function Shell({
     else if (action === "apps") toggle("menu");
     else if (action === "desktop") minimizeAll();
     else if (action === "notifications") toggle("bell");
-    else if (action === "calendar") open("calendar");
+    else if (action === "calendar") open("skykeep");
   }
   function updateWidget(patch: Partial<WidgetsUi>) {
     change({
@@ -1262,41 +1255,13 @@ function Shell({
                     </button>
                   )}
                   {tb.showClock && tb.clockAnchor === "taskbar" && (
-                    <button className="date" onClick={() => open("calendar")}>
+                    <button className="date" onClick={() => open("skykeep")}>
                       {tb.showDate && <span>{day}</span>} <b>{clock}</b>
                     </button>
                   )}
                 </div>
               )}
             </header>
-            {ui.desktop.showShortcuts && (
-              <section className="shortcuts">
-                {shortcuts.map((s, i) => (
-                  <button
-                    key={s.arg}
-                    onClick={
-                      ui.desktop.shortcutsSingleClick
-                        ? () => open("files", s.arg)
-                        : undefined
-                    }
-                    onDoubleClick={
-                      ui.desktop.shortcutsSingleClick
-                        ? undefined
-                        : () => open("files", s.arg)
-                    }
-                  >
-                    <span>
-                      {i === 2 ? (
-                        <Trash2 size={42} fill="#ddd9" strokeWidth={1.5} />
-                      ) : (
-                        <Folder home={!i} />
-                      )}
-                    </span>
-                    {t(s.key)}
-                  </button>
-                ))}
-              </section>
-            )}
             {clockWidget && (
               <button
                 className={
@@ -1322,7 +1287,7 @@ function Shell({
                     clockJustDragged.current = false;
                     return;
                   }
-                  open("calendar");
+                  open("skykeep");
                 }}
               >
                 {tb.showDate && <span className="clockWidgetDate">{day}</span>}
@@ -1375,7 +1340,7 @@ function Shell({
                 />
               ))}
             {wins.map((w, i) => {
-              const ai = w.id === "ai";
+              const ai = w.id === "qwark";
               return (
                 <section
                   key={w.id}

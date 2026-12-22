@@ -42,11 +42,12 @@ import {
   Square,
   KeyRound,
   ShieldCheck,
+  Play,
 } from "lucide-react";
 import { unzipSync, zipSync } from "fflate";
 import { saved, useOS, type Doc } from "./App";
 import { ids, Star, Icon, type Id } from "./icons";
-import { CATALOG_IDS } from "./appCatalog";
+import { CATALOG_BY_ID, CATALOG_IDS } from "./appCatalog";
 import { useI18n } from "./i18n";
 import {
   CLIP_EVENT,
@@ -71,12 +72,12 @@ import SettingsApp from "./settings/SettingsApp";
 const te = new TextEncoder();
 const td = new TextDecoder();
 const actions = [
-  ["Организовать файлы", FolderOpen, "#ffb562", "files"],
-  ["Написать код", CodeXml, "#aa9afe", "code"],
+  ["Организовать файлы", FolderOpen, "#ffb562", "rustyfiles"],
+  ["Написать код", CodeXml, "#aa9afe", "rscode"],
   ["Найти документ", Search, "#78beff", "search"],
-  ["Проверить систему", Zap, "#ffce66", "monitor"],
-  ["Создать заметку", FilePenLine, "#6edab3", "notes"],
-  ["Открыть сайт", Globe, "#78ceff", "browser"],
+  ["Проверить систему", Zap, "#ffce66", "argus"],
+  ["Создать заметку", FilePenLine, "#6edab3", "typst"],
+  ["Открыть сайт", Globe, "#78ceff", "firefox"],
 ] as const;
 function AI() {
   const { open, opt, change, notify, docs, run, appNames } = useOS(),
@@ -137,10 +138,10 @@ function AI() {
       hasWord("open") &&
       q.match(/https?:\/\/|\.[a-z]{2,}/)
     ) {
-      open("browser", s.split(" ").pop());
+      open("firefox", s.split(" ").pop());
       return;
-    } else if (app && app !== "ai") {
-      open(app, app === "notes" && hasWord("new") ? "new" : undefined);
+    } else if (app && app !== "qwark") {
+      open(app);
       return;
     } else if (hasWord("time")) answer = formatDate(new Date(), { dateStyle: "medium", timeStyle: "short" });
     else if (model) {
@@ -197,19 +198,7 @@ function AI() {
           <h1>{t("Чем могу помочь?")}</h1>
           <div className="actions">
             {actions.map(([s, I, color, id]) => (
-              <button
-                key={id}
-                onClick={() =>
-                  open(
-                    id,
-                    id === "notes"
-                      ? "new"
-                      : id === "files"
-                        ? "Документы"
-                        : undefined,
-                  )
-                }
-              >
+              <button key={id} onClick={() => open(id)}>
                 <I size={19} color={color} />
                 {t(s)}
               </button>
@@ -2029,17 +2018,102 @@ function SystemDashboard() {
   );
 }
 
+/** Window for a real GitHub catalog app that has no embedded web build. */
+function CatalogWindow({ id }: { id: Id }) {
+  const { open, notify } = useOS();
+  const { t, appNames } = useI18n();
+  const app = CATALOG_BY_ID[id];
+  if (!app) return null;
+  async function launch() {
+    try {
+      const res = await fetch("http://127.0.0.1:8081/api/launch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      if (!res.ok) throw new Error("launch failed");
+      notify(t("Запущено"));
+    } catch {
+      notify(t("Не удалось запустить приложение."));
+    }
+  }
+  return (
+    <div className="box catalogApp">
+      <div className="catalogHero">
+        <span className="catalogLogo">
+          <Icon id={id} />
+        </span>
+        <div>
+          <h2>{appNames[id] ?? app.name}</h2>
+          <span className="sysBadge native">GitHub</span>{" "}
+          <span className="muted">{app.license}</span>
+        </div>
+      </div>
+      <p className="catalogNote">{app.note}</p>
+      <p className="muted">
+        {t("Нативное приложение из каталога GitHub")}.{" "}
+        {t("Веб-прототип показывает карточку приложения; в образе RustonOS его ставит Rustyard или пакетный менеджер.")}
+      </p>
+      {app.cmd && (
+        <div className="catalogCmd">
+          <code>{app.cmd}</code>
+          <button
+            type="button"
+            onClick={() => {
+              void copyText(app.cmd!);
+            }}
+            title="Copy"
+          >
+            <Copy size={15} />
+          </button>
+        </div>
+      )}
+      <div className="row catalogActions">
+        <button type="button" onClick={launch}>
+          <Play size={15} /> {t("Запустить")}
+        </button>
+        <button type="button" onClick={() => open("rustyard")}>
+          {t("Открыть в Rustyard")}
+        </button>
+        {app.url && (
+          <a href={app.url} target="_blank" rel="noreferrer">
+            GitHub <ExternalLink size={15} />
+          </a>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function Content({ id, arg }: { id: Id; arg?: string }) {
-  const { opt } = useOS(),
-    { t } = useI18n();
+  const { opt } = useOS();
+  const { t } = useI18n();
   switch (id) {
+    case "qwark":
+      return <AI />;
+    case "argus":
+      return <ArgusApp />;
+    case "prism":
+      return <PrismApp />;
+    case "rustyfiles":
+      return <RustyFilesApp />;
+    case "rustyard":
+      return <StoreApp />;
+    case "settings":
+      // RustonOS Settings: интерфейс Ruston-Settings, встроенный как iframe.
+      return <SettingsApp />;
+    case "clock":
+      // Rust (Leptos/WASM) app: clock, timer, stopwatch and alarms.
+      return <ClockApp />;
+    // Legacy ids stay routable from old shortcuts, but they are not in the
+    // catalog and cannot be opened from the dock, launcher or Welcome.
     case "ai":
       return <AI />;
+    case "code":
+    case "notes":
+      return <Editor arg={arg} code={id === "code"} />;
     case "files":
       return <Files arg={arg} />;
-    case "notes":
-    case "code":
-      return <Editor arg={arg} code={id === "code"} />;
     case "browser":
       return <Browser arg={arg} />;
     case "terminal":
@@ -2062,17 +2136,8 @@ export function Content({ id, arg }: { id: Id; arg?: string }) {
       return <ArchiveApp />;
     case "screenshot":
       return <ScreenshotApp />;
-    case "argus":
-      return <ArgusApp />;
-    case "prism":
-      return <PrismApp />;
-    case "rustyfiles":
-      return <RustyFilesApp />;
     case "store":
       return <StoreApp />;
-    case "settings":
-      // RustonOS Settings: интерфейс Ruston-Settings, встроенный как iframe.
-      return <SettingsApp />;
     case "gallery":
       return (
         <div className="box">
@@ -2085,13 +2150,10 @@ export function Content({ id, arg }: { id: Id; arg?: string }) {
           <Landscapes />
         </div>
       );
-    case "clock":
-      // Rust (Leptos/WASM) app: clock, timer, stopwatch and alarms.
-      return <ClockApp />;
     case "monitor":
       return <SystemDashboard />;
     default:
-      return null;
+      return CATALOG_BY_ID[id] ? <CatalogWindow id={id} /> : null;
   }
 }
 function Landscapes() {

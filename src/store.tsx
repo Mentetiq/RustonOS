@@ -492,7 +492,7 @@ export default function StoreApp() {
         <img className="ry-brand" src="./apps/rustyard.png" alt="Rustyard" />
         <div className="ry-top-title">
           <h2>
-            Rustic Store <span>× Rustyard</span>
+            Rustyard <span>· Store</span>
           </h2>
           <small>{t("Открытый каталог Rust-приложений · rustyard.store")}</small>
         </div>

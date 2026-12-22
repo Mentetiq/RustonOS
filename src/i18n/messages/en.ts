@@ -18,8 +18,8 @@ const enCore: Record<string, string> = {
   "Rustic Code": "Rustic Code",
   "Rustic Notes": "Rustic Notes",
   "Rustic Music": "Rustic Music",
-  "Rustic Store": "Rustic Store",
-  "Ruston Settings": "Ruston Settings",
+  "Rustic Store": "Rustyard",
+  "Ruston Settings": "Settings",
   "Калькулятор": "Calculator",
   "Часы": "Clock",
   "Rustic Monitor": "Rustic Monitor",
@@ -40,7 +40,7 @@ const enCore: Record<string, string> = {
   // App descriptions
   "Файлы, документы и корзина": "Files, documents and trash",
   "Интернет и стартовая страница Rustyard": "Web and the Rustyard start page",
-  "Rustic Store × Rustyard: каталог приложений": "Rustic Store × Rustyard: app catalog",
+  "Rustic Store × Rustyard: каталог приложений": "Rustyard: app catalog",
   "Персонализация, язык и набор приложений": "Personalization, language and app set",
   "Командная оболочка с базовыми командами": "Command shell with basic commands",
   "Открытые окна и сведения о системе": "Open windows and system details",
@@ -126,9 +126,9 @@ const enCore: Record<string, string> = {
   "Документы": "Documents",
   "Корзина": "Trash",
   "Приложение «{name}» не установлено. Добавьте его в настройки или Rustic Store.":
-    "“{name}” is not installed. Add it in Settings or Rustic Store.",
+    "“{name}” is not installed. Add it in Settings or Rustyard.",
   "Приложение «{name}» не установлено. Добавьте его в настройках или Rustic Store.":
-    "“{name}” is not installed. Add it in Settings or Rustic Store.",
+    "“{name}” is not installed. Add it in Settings or Rustyard.",
 
   // Welcome
   "Настройка системы": "System setup",
@@ -151,7 +151,7 @@ const enCore: Record<string, string> = {
 
   "Что установить?": "What should we install?",
   "Отметьте приложения, которые нужны с первого дня. Остальные можно добавить позже в настройках или Rustic Store.":
-    "Pick the apps you need from day one. You can add the rest later in Settings or Rustic Store.",
+    "Pick the apps you need from day one. You can add the rest later in Settings or Rustyard.",
   "Выбрано: {n} из {total}": "Selected: {n} of {total}",
   "Приложений: {n}": "Apps: {n}",
 
@@ -169,7 +169,7 @@ const enCore: Record<string, string> = {
   "RustonOS настроен. Рабочий стол уже ждёт вас.":
     "RustonOS is set up. Your desktop is waiting.",
   "Набор приложений и язык можно изменить в Ruston Settings.":
-    "You can change the app set and language in Ruston Settings.",
+    "You can change the app set and language in Settings.",
   "Нажмите Enter, чтобы войти": "Press Enter to continue",
   "Предпросмотр рабочего стола": "Desktop preview",
   "Ваша система, как вам нравится.": "Your system, your way.",
@@ -207,7 +207,7 @@ const enCore: Record<string, string> = {
   "Приватный режим": "Private mode",
   "Содержимое скрыто. Нажмите, чтобы вернуться.": "Content hidden. Click to show.",
   "Выйти": "Exit",
-  "Открыть Ruston Settings": "Open Ruston Settings",
+  "Открыть Ruston Settings": "Open Settings",
   "ГБ": "GB",
   "Время работы": "Uptime",
   "Перезагрузка…": "Rebooting…",
@@ -233,6 +233,19 @@ const enCore: Record<string, string> = {
   "Свободно: {v} ГБ": "Free: {v} GB",
   "Открытые окна: {n}": "Open windows: {n}",
   "Собственный демон Rust недоступен — показаны данные браузера.": "Native Rust daemon is unavailable — showing browser data.",
+  "Отметьте приложения с GitHub, которые нужны с первого дня. Остальные можно добавить позже в Rustyard.": "Pick the GitHub apps you need from day one. You can add the rest later in Rustyard.",
+  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, rustyfiles and Rustyard are always installed — they cannot be disabled or removed. Other apps come from the GitHub catalog; the full list of 73 items opens in Rustyard → “RustonOS list · 73”.",
+  "Ядро · всегда установлено": "Core · always installed",
+  "Нативное приложение из каталога GitHub": "Native application from the GitHub catalog",
+  "Веб-прототип показывает карточку приложения; в образе RustonOS его ставит Rustyard или пакетный менеджер.": "The web prototype shows an app card; in the RustonOS image it is installed by Rustyard or the package manager.",
+  "Открыть в Rustyard": "Open in Rustyard",
+  "Наш проект на GitHub": "Our project on GitHub",
+  "Набор приложений с GitHub": "App suite from GitHub",
+  "Приложение с GitHub": "App from GitHub",
+  "Системный компонент RustonOS": "RustonOS system component",
+  "Запустить": "Launch",
+  "Запущено": "Launched",
+  "Не удалось запустить приложение.": "Could not launch the application.",
 };
 
 const en: Record<string, string> = { ...enCore, ...enApps };

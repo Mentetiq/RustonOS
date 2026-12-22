@@ -16,7 +16,7 @@
 
   "Файлы, документы и корзина": "Dosyalar, belgeler ve geri dönüşüm kutusu",
   "Интернет и стартовая страница Rustyard": "İnternet ve Rustyard başlangıç sayfası",
-  "Rustic Store × Rustyard: каталог приложений": "Rustic Store × Rustyard: uygulama kataloğu",
+  "Rustic Store × Rustyard: каталог приложений": "Rustyard: uygulama kataloğu",
   "Персонализация, язык и набор приложений": "Kişiselleştirme, dil ve uygulama seti",
   "Командная оболочка с базовыми командами": "Temel komutlarla komut kabuğu",
   "Открытые окна и сведения о системе": "Açık pencereler ve sistem bilgileri",
@@ -74,9 +74,9 @@
   "Документы": "Belgeler",
   "Корзина": "Çöp Kutusu",
   "Приложение «{name}» не установлено. Добавьте его в настройки или Rustic Store.":
-    "“{name}” yüklü değil. Ayarlar’dan veya Rustic Store’dan ekleyin.",
+    "“{name}” yüklü değil. Ayarlar’dan veya Rustyard’dan ekleyin.",
   "Приложение «{name}» не установлено. Добавьте его в настройках или Rustic Store.":
-    "“{name}” yüklü değil. Ayarlar’dan veya Rustic Store’dan ekleyin.",
+    "“{name}” yüklü değil. Ayarlar’dan veya Rustyard’dan ekleyin.",
 
   "Настройка системы": "Sistem kurulumu",
   "Язык": "Dil",
@@ -98,7 +98,7 @@
 
   "Что установить?": "Neler yüklensin?",
   "Отметьте приложения, которые нужны с первого дня. Остальные можно добавить позже в настройках или Rustic Store.":
-    "İlk günden gereken uygulamaları seçin. Kalanları daha sonra Ayarlar’dan veya Rustic Store’dan ekleyebilirsiniz.",
+    "İlk günden gereken uygulamaları seçin. Kalanları daha sonra Ayarlar’dan veya Rustyard’dan ekleyebilirsiniz.",
   "Выбрано: {n} из {total}": "Seçilen: {n} / {total}",
   "Приложений: {n}": "Uygulama: {n}",
 
@@ -116,7 +116,7 @@
   "RustonOS настроен. Рабочий стол уже ждёт вас.":
     "RustonOS kuruldu. Masaüstünüz sizi bekliyor.",
   "Набор приложений и язык можно изменить в Ruston Settings.":
-    "Uygulama setini ve dili Ruston Settings’ten değiştirebilirsiniz.",
+    "Uygulama setini ve dili Settings’ten değiştirebilirsiniz.",
   "Нажмите Enter, чтобы войти": "Devam etmek için Enter’a basın",
   "Предпросмотр рабочего стола": "Masaüstü önizlemesi",
   "Ваша система, как вам нравится.": "Sizin sisteminiz, sizin tarzınız.",
@@ -153,7 +153,7 @@
   "Трей": "Sistem tepsisi",
   "Громкость": "Ses düzeyi",
   "Батарея": "Pil",
-  "Открыть Ruston Settings": "Ruston Settings'i aç",
+  "Открыть Ruston Settings": "Settings'i aç",
   "ГБ": "GB",
   "Время работы": "Çalışma süresi",
   "Перезагрузка…": "Yeniden başlatılıyor…",
@@ -179,6 +179,19 @@
   "Свободно: {v} ГБ": "Boşta: {v} GB",
   "Открытые окна: {n}": "Açık pencereler: {n}",
   "Собственный демон Rust недоступен — показаны данные браузера.": "Yerel Rust arka plan hizmeti kullanılamıyor — tarayıcı verileri gösteriliyor.",
+  "Отметьте приложения с GitHub, которые нужны с первого дня. Остальные можно добавить позже в Rustyard.": "İlk günden ihtiyacınız olan GitHub uygulamalarını seçin. Gerisini daha sonra Rustyard içinden ekleyebilirsiniz.",
+  "Settings, rustyfiles и Rustyard устанавливаются всегда — их нельзя отключить или удалить. Остальные приложения — из каталога GitHub; полный список из 73 позиций открывается в Rustyard → «Список RustonOS · 73».": "Settings, rustyfiles ve Rustyard her zaman yüklüdür — devre dışı bırakılamaz veya kaldırılamaz. Diğer uygulamalar GitHub kataloğundandır; 73 öğelik tam liste Rustyard → “RustonOS listesi · 73” içinde açılır.",
+  "Ядро · всегда установлено": "Çekirdek · her zaman yüklü",
+  "Нативное приложение из каталога GitHub": "GitHub kataloğundan yerel uygulama",
+  "Веб-прототип показывает карточку приложения; в образе RustonOS его ставит Rustyard или пакетный менеджер.": "Web prototipi bir uygulama kartı gösterir; RustonOS imajında uygulamayı Rustyard veya paket yöneticisi kurar.",
+  "Открыть в Rustyard": "Rustyard içinde aç",
+  "Наш проект на GitHub": "GitHub'daki projemiz",
+  "Набор приложений с GitHub": "GitHub uygulama paketi",
+  "Приложение с GitHub": "GitHub uygulaması",
+  "Системный компонент RustonOS": "RustonOS sistem bileşeni",
+  "Запустить": "Başlat",
+  "Запущено": "Başlatıldı",
+  "Не удалось запустить приложение.": "Uygulama başlatılamadı.",
 };
 
 export default tr;
