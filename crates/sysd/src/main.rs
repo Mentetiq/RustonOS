@@ -19,11 +19,13 @@ use std::time::Duration;
 
 const HOST: &str = "127.0.0.1";
 const DEFAULT_PORT: u16 = 8082;
-const ALLOWED_ORIGINS: [&str; 4] = [
+const ALLOWED_ORIGINS: [&str; 6] = [
     "http://127.0.0.1:8080",
     "http://localhost:8080",
     "http://127.0.0.1:5173",
     "http://localhost:5173",
+    "http://127.0.0.1:4173",
+    "http://localhost:4173",
 ];
 
 static PREV_CPU: Mutex<Option<(u64, u64)>> = Mutex::new(None);
