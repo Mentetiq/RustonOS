@@ -1,0 +1,704 @@
+/* RustonOS alpha — redesigned dock, launcher, quick settings, lock screen. */
+
+/* ---------------------------------------------------------------- Dock --- */
+nav.dock {
+  position: absolute;
+  z-index: 43;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  max-width: calc(100vw - 28px);
+  padding: 7px 10px 9px;
+  overflow: visible;
+  border-radius: var(--dock-radius, 24px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background:
+    linear-gradient(180deg, rgba(64, 57, 82, 0.72), rgba(28, 25, 40, 0.8));
+  box-shadow:
+    0 20px 55px rgba(5, 4, 22, 0.55),
+    0 5px 16px rgba(6, 5, 20, 0.3),
+    inset 0 1px rgba(255, 255, 255, 0.18),
+    inset 0 -1px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(calc(var(--ui-blur, 22px) + 8px)) saturate(140%);
+}
+nav.dock::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(130% 90% at 50% 0%, rgba(255, 255, 255, 0.14), transparent 58%);
+  pointer-events: none;
+}
+.light nav.dock {
+  background: linear-gradient(180deg, rgba(255, 250, 245, 0.86), rgba(244, 235, 232, 0.82));
+  border-color: rgba(70, 45, 60, 0.14);
+  box-shadow:
+    0 18px 46px rgba(70, 45, 55, 0.22),
+    inset 0 1px rgba(255, 255, 255, 0.85);
+}
+main.dock-bottom nav.dock,
+main.dock-top nav.dock {
+  flex-direction: row;
+}
+main.dock-left nav.dock,
+main.dock-right nav.dock {
+  flex-direction: column;
+  max-height: calc(100dvh - 40px);
+  max-width: none;
+  padding: 9px 8px;
+}
+main.dock-left nav.dock .dockSlot,
+main.dock-right nav.dock .dockSlot {
+  width: 100%;
+}
+
+.dockSlot {
+  display: flex;
+  flex: none;
+  position: relative;
+}
+nav.dock .dockSlot.split {
+  margin-inline-start: 7px;
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid rgba(255, 255, 255, 0.16);
+}
+main.dock-left nav.dock .dockSlot.split,
+main.dock-right nav.dock .dockSlot.split {
+  margin-inline-start: 0;
+  padding-inline-start: 0;
+  margin-block-start: 7px;
+  padding-block-start: 8px;
+  border-inline-start: 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.dockSep {
+  flex: none;
+  width: 1px;
+  height: 26px;
+  margin: 0 3px;
+  background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+}
+main.dock-left .dockSep,
+main.dock-right .dockSep {
+  width: 26px;
+  height: 1px;
+  margin: 3px 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+}
+
+nav.dock button.dockBtn {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 42px;
+  height: 46px;
+  padding: 0;
+  border-radius: 13px;
+  background: transparent no-repeat;
+  transition: background 0.18s ease, box-shadow 0.18s ease;
+  transform: none;
+}
+nav.dock button.dockBtn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  transform: none;
+}
+nav.dock button.dockBtn:active {
+  background: rgba(255, 255, 255, 0.14);
+}
+nav.dock button.dockBtn.is-active {
+  background: rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+nav.dock button.dockBtn:hover:after {
+  content: none;
+}
+
+.dockIco {
+  display: block;
+  width: 33px;
+  height: 33px;
+  transition: transform 0.24s cubic-bezier(0.2, 0.9, 0.25, 1.3), filter 0.2s ease;
+  filter: drop-shadow(0 4px 5px rgba(0, 0, 0, 0.28));
+  will-change: transform;
+}
+.dockIco .tile,
+.dockIco .folder {
+  width: 100%;
+  height: 100%;
+}
+.dockBtn:hover .dockIco {
+  transform: translateY(-5px) scale(var(--dock-scale, 1.12));
+  filter: drop-shadow(0 9px 10px rgba(0, 0, 0, 0.36));
+}
+.dockBtn:active .dockIco {
+  transform: translateY(-1px) scale(0.94);
+}
+main.dock-nomagnify .dockBtn:hover .dockIco {
+  transform: translateY(-3px) scale(1);
+}
+main.dock-left .dockBtn:hover .dockIco,
+main.dock-right .dockBtn:hover .dockIco {
+  transform: translateX(4px) scale(var(--dock-scale, 1.12));
+}
+main.dock-left .dockBtn:hover,
+main.dock-right .dockBtn:hover {
+  transform: none;
+}
+
+/* Neighbour lift: subtle wave around the hovered icon. */
+nav.dock .dockSlot:hover + .dockSlot .dockIco {
+  transform: translateY(-2px) scale(1.04);
+}
+nav.dock .dockSlot:has(+ .dockSlot:hover) .dockIco {
+  transform: translateY(-2px) scale(1.04);
+}
+main.dock-left nav.dock .dockSlot:hover + .dockSlot .dockIco,
+main.dock-right nav.dock .dockSlot:hover + .dockSlot .dockIco,
+main.dock-left nav.dock .dockSlot:has(+ .dockSlot:hover) .dockIco,
+main.dock-right nav.dock .dockSlot:has(+ .dockSlot:hover) .dockIco {
+  transform: translateX(2px) scale(1.03);
+}
+nav.dock .dockSlot:hover + .dockSlot:hover .dockIco,
+nav.dock .dockSlot:hover .dockIco,
+nav.dock .dockSlot:has(+ .dockSlot:hover) .dockSlot:hover .dockIco {
+  transform: translateY(-5px) scale(var(--dock-scale, 1.12));
+}
+
+.dockBtn.dockStart .dockIco {
+  padding: 6px;
+  border-radius: 11px;
+  background: linear-gradient(140deg, var(--accent), #ff7d5c);
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.dockBtn.dockStart .gridIcon {
+  background: transparent;
+  color: #211a1c;
+  filter: none;
+  gap: 2.5px;
+}
+.dockBtn.dockStart .gridIcon i {
+  width: 4px;
+  height: 4px;
+  background: currentColor;
+}
+.dockBtn.dockStart.is-active .dockIco {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), 0 8px 20px var(--accent);
+}
+
+.dockDot {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.6);
+  transform: translateX(-50%) scale(0);
+  opacity: 0;
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.5), width 0.22s, opacity 0.2s, background 0.2s;
+  pointer-events: none;
+}
+.dockBtn.is-running .dockDot {
+  transform: translateX(-50%) scale(1);
+  opacity: 0.85;
+}
+.dockBtn.is-min .dockDot {
+  opacity: 0.45;
+  width: 4px;
+  height: 4px;
+}
+.dockBtn.is-active .dockDot {
+  width: 17px;
+  height: 4px;
+  opacity: 1;
+  background: var(--accent);
+  box-shadow: 0 0 9px var(--accent);
+}
+main.indicator-off nav.dock .dockDot {
+  display: none;
+}
+main.indicator-glow nav.dock .dockDot {
+  background: var(--accent);
+  box-shadow: 0 0 8px 2px var(--accent);
+}
+main.dock-left nav.dock .dockDot,
+main.dock-right nav.dock .dockDot {
+  bottom: auto;
+  top: 50%;
+  left: 1px;
+  transform: translateY(-50%) scale(0);
+}
+main.dock-left nav.dock .dockBtn.is-running .dockDot,
+main.dock-right nav.dock .dockBtn.is-running .dockDot {
+  transform: translateY(-50%) scale(1);
+}
+main.dock-left nav.dock .dockBtn.is-active .dockDot,
+main.dock-right nav.dock .dockBtn.is-active .dockDot {
+  width: 4px;
+  height: 17px;
+}
+
+.dockTip {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 11px);
+  z-index: 70;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(24, 21, 35, 0.92);
+  color: #fff;
+  font-size: 11.5px;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 10px 26px rgba(4, 3, 14, 0.45);
+  backdrop-filter: blur(16px);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 6px) scale(0.94);
+  transform-origin: 50% 100%;
+  transition: opacity 0.14s ease, transform 0.18s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+.dockTip small {
+  color: var(--accent);
+  font-size: 10px;
+  opacity: 0.95;
+}
+.dockTip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  background: rgba(24, 21, 35, 0.92);
+  border-right: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  transform: translate(-50%, -4px) rotate(45deg);
+}
+.dockBtn:hover .dockTip,
+.dockBtn:focus-visible .dockTip {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+main.dock-left .dockTip,
+main.dock-right .dockTip {
+  bottom: auto;
+  top: 50%;
+  transform: translate(0, -50%) scale(0.94);
+}
+main.dock-right .dockTip {
+  left: calc(100% + 11px);
+}
+main.dock-left .dockTip {
+  left: auto;
+  right: calc(100% + 11px);
+}
+main.dock-left .dockTip::after,
+main.dock-right .dockTip::after {
+  display: none;
+}
+main.dock-left .dockBtn:hover .dockTip,
+main.dock-right .dockBtn:hover .dockTip,
+main.dock-left .dockBtn:focus-visible .dockTip,
+main.dock-right .dockBtn:focus-visible .dockTip {
+  transform: translate(0, -50%) scale(1);
+}
+
+@keyframes dockLaunch {
+  0% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-15px) scale(1.16); }
+  62% { transform: translateY(2px) scale(0.95); }
+  100% { transform: translateY(0) scale(1); }
+}
+.dockBtn.is-launching .dockIco {
+  animation: dockLaunch 0.58s cubic-bezier(0.3, 0.8, 0.3, 1);
+}
+@keyframes dockRing {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 65%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+.dockBtn.is-launching {
+  animation: dockRing 0.55s ease-out;
+}
+
+@media (max-width: 1150px) {
+  nav.dock { gap: 2px; padding: 6px 8px 8px; }
+  nav.dock button.dockBtn { width: 37px; height: 42px; }
+  .dockIco { width: 29px; height: 29px; }
+}
+@media (max-width: 900px) {
+  nav.dock { gap: 1px; padding: 5px 6px 7px; }
+  nav.dock button.dockBtn { width: 32px; height: 37px; border-radius: 10px; }
+  .dockIco { width: 25px; height: 25px; }
+  nav.dock .dockSlot.split { margin-inline-start: 4px; padding-inline-start: 5px; }
+  .dockDot { bottom: 0; }
+}
+@media (max-width: 640px) {
+  nav.dock {
+    top: auto;
+    max-width: calc(100vw - 16px);
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  nav.dock::-webkit-scrollbar { display: none; }
+  .dockDot { bottom: 2px; }
+}
+
+/* ------------------------------------------------------------ Launcher --- */
+aside.menu {
+  width: min(640px, 94vw);
+  padding: 18px;
+  gap: 12px;
+  border-radius: 22px;
+  animation: menuIn 0.24s cubic-bezier(0.2, 0.85, 0.2, 1);
+}
+@keyframes menuIn {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.menuHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+.menuHead b { font-size: 16px; font-weight: 650; letter-spacing: -0.2px; }
+.menuHead .muted { font-size: 12px; color: var(--muted); }
+.menu .search {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 2px 11px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.menu .search input {
+  height: 36px;
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font-size: 13.5px;
+}
+.menuGroups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 46vh;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.menuGroup h4 {
+  margin: 0 0 6px;
+  padding-inline-start: 3px;
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  font-weight: 650;
+}
+aside.menu .apps {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 4px;
+}
+aside.menu .apps button {
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 6px 9px;
+  border-radius: 13px;
+  font-size: 11.5px;
+  line-height: 1.2;
+  text-align: center;
+  transition: background 0.16s ease, transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+aside.menu .apps button:hover {
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  transform: translateY(-2px);
+}
+aside.menu .apps button span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow-wrap: anywhere;
+}
+aside.menu .apps .tile,
+aside.menu .apps .folder {
+  width: 40px;
+  height: 40px;
+}
+aside.menu .menuDoc {
+  padding: 8px 11px;
+  border-radius: 10px;
+  font-size: 12.5px;
+}
+
+/* ------------------------------------------------------- Quick settings --- */
+aside.quick {
+  width: 332px;
+  padding: 16px;
+  gap: 11px;
+  border-radius: 22px;
+  animation: menuIn 0.22s cubic-bezier(0.2, 0.85, 0.2, 1);
+}
+.quickHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.quickHead b { display: block; font-size: 15px; font-weight: 650; }
+.quickHead small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+aside .quickPower {
+  padding: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  justify-content: center;
+  flex: none;
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+.quickSliders { display: grid; gap: 6px; }
+aside label.qSlider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  border: 1px solid var(--border);
+}
+.qSlider input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 0; }
+.qSlider span { width: 38px; text-align: right; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.quickGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+aside .quickGrid button {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  font-size: 11.5px;
+  text-align: start;
+  transition: background 0.16s, border-color 0.16s, transform 0.16s;
+}
+aside .quickGrid button:hover { transform: translateY(-1px); }
+aside .quickGrid button.on {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  color: var(--text);
+}
+aside .quickGrid button svg { flex: none; color: var(--accent); }
+aside .quickGrid button.on svg { color: var(--accent); }
+.quick .desks {
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text) 3%, transparent);
+}
+.quick .desks button {
+  padding: 7px 9px;
+  border-radius: 9px;
+  font-size: 11.5px;
+}
+.quick .desks button svg:last-child {
+  margin-inline-start: 0;
+  color: var(--accent);
+}
+.quick .desks button svg:first-child {
+  color: var(--muted);
+}
+.quick .desks button svg + svg {
+  margin-inline-start: auto;
+}
+.quickFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+}
+aside .quickFoot button { padding: 6px 9px; border-radius: 9px; font-size: 11.5px; }
+
+/* -------------------------------------------------------------- Power --- */
+aside.power {
+  width: 250px;
+  padding: 16px;
+  gap: 10px;
+  border-radius: 22px;
+  animation: menuIn 0.2s cubic-bezier(0.2, 0.85, 0.2, 1);
+}
+.powerGrid { display: grid; gap: 6px; }
+aside .powerGrid button {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  font-size: 12.5px;
+  width: 100%;
+  transition: background 0.16s, transform 0.16s;
+}
+aside .powerGrid button:hover { background: color-mix(in srgb, var(--text) 9%, transparent); transform: translateY(-1px); }
+aside .powerGrid button.danger svg { color: #ff8b7a; }
+aside .powerGrid button:disabled { opacity: 0.55; }
+.powerHint { font-size: 10.5px; line-height: 1.35; }
+.powerMini { position: relative; }
+.powerMini.on { background: var(--hover); }
+
+/* --------------------------------------------------------- Lock screen --- */
+.lockScreen {
+  position: absolute;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  cursor: pointer;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, rgba(18, 14, 28, 0.48), rgba(12, 10, 20, 0.72)),
+    url("/sunset.jpg") center/cover;
+  animation: lockIn 0.32s ease-out;
+}
+@keyframes lockIn {
+  from { opacity: 0; backdrop-filter: blur(0); }
+  to { opacity: 1; }
+}
+.lockScreen::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  backdrop-filter: blur(18px) saturate(120%);
+  -webkit-backdrop-filter: blur(18px) saturate(120%);
+  z-index: -1;
+}
+.lockGlow {
+  position: absolute;
+  width: 520px;
+  height: 520px;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 28%, transparent), transparent 65%);
+  filter: blur(20px);
+  pointer-events: none;
+}
+.lockTime {
+  font-size: clamp(74px, 12vw, 128px);
+  font-weight: 250;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 12px 50px rgba(0, 0, 0, 0.45);
+}
+.lockDate {
+  font-size: 17px;
+  font-weight: 500;
+  text-transform: capitalize;
+  opacity: 0.82;
+  letter-spacing: 0.01em;
+}
+.lockUser {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-top: 26px;
+}
+.lockAvatar {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  font-size: 24px;
+  font-weight: 700;
+  color: #221a20;
+  background: linear-gradient(140deg, var(--accent), #ffd29c);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px rgba(255, 255, 255, 0.5);
+}
+.lockUser b { font-size: 16px; font-weight: 600; }
+.lockHint {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(20, 17, 30, 0.45);
+  backdrop-filter: blur(14px);
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.82);
+}
+
+/* -------------------------------------------------------- System monitor --- */
+.monitorBox { display: flex; flex-direction: column; gap: 14px; }
+.monitorHead { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.monitorHead h2 { margin-bottom: 2px; }
+.monitorHead .muted { font-size: 12px; }
+.sysBadge {
+  font-size: 10.5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.sysBadge.native { color: #8ee0a8; border-color: #8ee0a855; }
+.sysGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.sysCard {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+.sysCard small { font-size: 11px; color: var(--muted); }
+.sysCard b { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.sysCard .muted { font-size: 11px; }
+.sysBar {
+  height: 5px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  overflow: hidden;
+}
+.sysBar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--accent), #ff7d5c);
+  transition: width 0.4s ease;
+}
+.widgetLive {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-start: 6px;
+  border-radius: 50%;
+  background: #7df0a8;
+  box-shadow: 0 0 7px #7df0a8;
+  vertical-align: middle;
+}

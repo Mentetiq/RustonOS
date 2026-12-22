@@ -91,6 +91,24 @@ chmod 0755 "$ROOTFS/opt/rustonos/session.sh" \
 # Единый каталог 73 приложений: в образ и в веб-оболочку (офлайн).
 install -m 0644 "$ROOT/apps/catalog.json" "$ROOTFS/opt/rustonos/catalog.json"
 
+# Нативный Rust-демон системы (метрики /proc + безопасное питание).
+SYSD_BIN="${RUSTONOS_SYSD:-}"
+if [ -z "$SYSD_BIN" ]; then
+  for cand in \
+    "$ROOT/target/x86_64-unknown-linux-musl/release/rustonos-sysd" \
+    "$ROOT/target/x86_64-unknown-linux-gnu/release/rustonos-sysd" \
+    "$ROOT/target/release/rustonos-sysd"; do
+    if [ -x "$cand" ]; then SYSD_BIN="$cand"; break; fi
+  done
+fi
+if [ -n "$SYSD_BIN" ] && [ -x "$SYSD_BIN" ]; then
+  install -m 0755 "$SYSD_BIN" "$ROOTFS/opt/rustonos/rustonos-sysd"
+  log "rustonos-sysd: $SYSD_BIN"
+else
+  log "rustonos-sysd не собран — монитор и питание останутся в веб-режиме"
+  rm -f "$ROOTFS/etc/systemd/system/rustonos-sysd.service"
+fi
+
 # Веб-оболочка (собранный dist/)
 mkdir -p "$ROOTFS/opt/rustonos"
 cp -a "$WEB_DIST/." "$ROOTFS/opt/rustonos/"
@@ -100,9 +118,12 @@ RUSTON_GID="$(chroot "$ROOTFS" id -g ruston)"
 chown -R "$RUSTON_UID:$RUSTON_GID" "$ROOTFS/home/ruston"
 
 log "systemd: включаю сервисы"
-chroot "$ROOTFS" systemctl enable \
-  rustonos-web.service rustonos-appd.service systemd-networkd.service \
-  getty@tty1.service serial-getty@ttyS0.service
+SERVICES="rustonos-web.service rustonos-appd.service systemd-networkd.service getty@tty1.service serial-getty@ttyS0.service"
+if [ -f "$ROOTFS/etc/systemd/system/rustonos-sysd.service" ]; then
+  SERVICES="$SERVICES rustonos-sysd.service"
+fi
+# shellcheck disable=SC2086
+chroot "$ROOTFS" systemctl enable $SERVICES
 chroot "$ROOTFS" systemctl mask systemd-firstboot.service >/dev/null 2>&1 || true
 chroot "$ROOTFS" systemctl disable apt-daily.timer apt-daily-upgrade.timer >/dev/null 2>&1 || true
 
@@ -140,6 +161,9 @@ for _ in $(seq 1 50); do [ -b "$PART" ] && break; sleep 0.2; done
 [ -b "$PART" ] || { echo "Не появился раздел $PART" >&2; exit 1; }
 
 mkfs.ext4 -q -F -L rustonos-root -O '^orphan_file,^metadata_csum_seed' "$PART"
+# UUID root вместо /dev/vda1: образ грузится и на virtio-blk (QEMU), и на SATA/AHCI (VirtualBox).
+ROOT_UUID="$(blkid -s UUID -o value "$PART")"
+[ -n "$ROOT_UUID" ] || { echo "Не удалось получить UUID корня" >&2; exit 1; }
 mount "$PART" "$MNT"
 cp -a "$ROOTFS/." "$MNT/"
 
@@ -153,7 +177,7 @@ insmod ext2
 search --no-floppy --file --set=root /boot/vmlinuz-$KERNEL_RELEASE
 menuentry "RustonOS alpha (Linux $KERNEL_RELEASE)" {
   echo "Booting RustonOS alpha..."
-  linux /boot/vmlinuz-$KERNEL_RELEASE root=/dev/vda1 rw rootfstype=ext4 rootwait console=tty0 console=ttyS0,115200 loglevel=4
+  linux /boot/vmlinuz-$KERNEL_RELEASE root=UUID=$ROOT_UUID rw rootfstype=ext4 rootwait console=tty0 console=ttyS0,115200 loglevel=4
 }
 EOF
 
@@ -164,8 +188,9 @@ umount "$MNT"
 losetup -d "$LOOP"
 trap - EXIT
 
-log "Конвертация в qcow2"
+log "Конвертация в qcow2 (QEMU) и VDI (VirtualBox)"
 qemu-img convert -f raw -O qcow2 -c "$IMG_RAW" "$OUT/rustonos-alpha.qcow2"
+qemu-img convert -f raw -O vdi "$IMG_RAW" "$OUT/rustonos-alpha.vdi"
 rm -f "$IMG_RAW"
 
 cat > "$OUT/BUILD-INFO" <<EOF
@@ -175,14 +200,16 @@ kernel: $KERNEL_RELEASE
 display: Xorg + openbox + Chromium kiosk (http://127.0.0.1:8080/)
 web_shell: /opt/rustonos (RustonOS web prototype)
 app_catalog: /opt/rustonos/catalog.json (73 apps), installer: rustonos-appd.service on 127.0.0.1:8081
+sysd: rustonos-sysd.service on 127.0.0.1:8082$( [ -f "$ROOTFS/opt/rustonos/rustonos-sysd" ] && printf ' (native Rust)' || printf ' (not built)' )
 login: ruston (autologin on tty1; random per-build password, override via RUSTONOS_RUSTON_PASSWORD); root locked; serial console asks for credentials
-boot: BIOS/MBR GRUB, root=/dev/vda1 (virtio-blk)
+boot: BIOS/MBR GRUB, root=UUID, virtio-blk (QEMU) or SATA/AHCI (VirtualBox)
+images: rustonos-alpha.qcow2 (QEMU), rustonos-alpha.vdi (VirtualBox)
 built_at_utc: $(date -u +%Y-%m-%dT%H:%M:%SZ)
 EOF
 
 (
   cd "$OUT"
-  sha256sum rustonos-alpha.qcow2 > SHA256SUMS
+  sha256sum rustonos-alpha.qcow2 rustonos-alpha.vdi > SHA256SUMS
 )
 
 log "Готово"

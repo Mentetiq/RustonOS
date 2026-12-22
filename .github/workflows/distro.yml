@@ -40,6 +40,21 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rustonos-sysd-${{ hashFiles('Cargo.lock', 'crates/sysd/**') }}
+
+      - name: Build native Rust system daemon
+        run: cargo build --release -p rustonos-sysd
+
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -56,7 +71,7 @@ jobs:
             public/sunset.jpg public/apps public/settings \
             kernel/README.md kernel/build.sh kernel/version kernel/configs kernel/init \
             distro/README.md distro/build.sh distro/rootfs-overlay distro/screenshot-alpha.png \
-            distro/run-vm.ps1 distro/run-vm.cmd \
+            distro/run-vm.ps1 distro/run-vm.cmd distro/run-vbox.ps1 distro/run-vbox.cmd \
             .github \
             -x 'public/RustonOS.zip'
           npm run build

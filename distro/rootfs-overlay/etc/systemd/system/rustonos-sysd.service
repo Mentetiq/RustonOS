@@ -1,0 +1,19 @@
+[Unit]
+Description=RustonOS native Rust system daemon (metrics + power)
+After=local-fs.target
+Before=graphical.target rustonos-web.service
+
+[Service]
+Type=simple
+User=root
+ExecStart=/opt/rustonos/rustonos-sysd
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

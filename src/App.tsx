@@ -1,4 +1,12 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Bell,
   Wifi,
@@ -21,12 +29,25 @@ import {
   WifiOff,
   BatteryLow,
   Minimize2,
+  Power,
+  Lock,
+  LockOpen,
+  BellOff,
+  Moon,
+  RotateCcw,
+  PowerOff,
 } from "lucide-react";
 import { ids, Icon, Star, Crab, Folder, type Id } from "./icons";
 import { Content } from "./apps";
 import { rememberClip } from "./clip";
 import { I18nProvider, useI18n, type I18n } from "./i18n";
-import { CATALOG_IDS, isCatalogApp, normalizeInstalled } from "./appCatalog";
+import {
+  CATALOG,
+  CATALOG_IDS,
+  CATEGORIES,
+  isCatalogApp,
+  normalizeInstalled,
+} from "./appCatalog";
 import {
   defaultOptions,
   draftOf,
@@ -38,6 +59,9 @@ import {
 } from "./settings";
 import Welcome from "./onboarding/Welcome";
 import { CLOCK_ATTENTION_EVENT, ensureClockRuntime } from "./clock/runtime";
+import "./shell.css";
+import { NowContext } from "./now";
+import { formatUptime, gbFromKb, powerAction, useSystemInfo, type PowerAction } from "./system";
 
 const keywords: Partial<Record<Id, string>> = {
   files: "файлы документы проводник",
@@ -120,7 +144,6 @@ type OS = {
   notify: (s: string) => void;
   run: Id[];
   close: (id: Id) => void;
-  now: Date;
   installed: Id[];
   setup: (mode?: "full" | "apps") => void;
   appNames: Record<Id, string>;
@@ -216,34 +239,32 @@ function MonitorWidget({
   simulateOffline: boolean;
   t: I18n["t"];
 }) {
-  const [, refresh] = useState(0);
-  useEffect(() => {
-    const id = window.setInterval(
-      () => refresh((v) => v + 1),
-      Math.max(1, w.monitorRefresh) * 1000,
-    );
-    return () => window.clearInterval(id);
-  }, [w.monitorRefresh]);
-  const perf = performance as unknown as {
-    memory?: { usedJSHeapSize: number; jsHeapSizeLimit: number };
-  };
-  const used = perf.memory ? perf.memory.usedJSHeapSize / 1048576 : null;
-  const total = perf.memory ? perf.memory.jsHeapSizeLimit / 1048576 : null;
+  const { info, source } = useSystemInfo(Math.max(1, w.monitorRefresh) * 1000);
+  const usedKb = Math.max(0, info.memTotalKb - info.memAvailableKb);
   return (
     <div
       className={"deskWidget widget-monitor size-" + w.monitorSize}
       style={{ left: w.monitorX + "%", top: w.monitorY + "%" }}
     >
-      <b>{t("Система")}</b>
+      <b>
+        {t("Система")}
+        {source === "native" && <span className="widgetLive" title="rustonos-sysd" />}
+      </b>
       {w.monitorCpu && (
-        <span>{t("Ядра CPU")}: {navigator.hardwareConcurrency || "—"}</span>
+        <span>
+          {t("Ядра CPU")}: {info.cpus || "—"}
+          {info.cpuPercent !== null ? ` · ${info.cpuPercent.toFixed(0)}%` : ""}
+        </span>
       )}
       {w.monitorMemory && (
         <span>
-          {t("Память")}: {used ? `${used.toFixed(0)} / ${total?.toFixed(0)} ${t("МБ")}` : "—"}
+          {t("Память")}:{" "}
+          {info.memTotalKb > 0
+            ? `${gbFromKb(usedKb)} / ${gbFromKb(info.memTotalKb)} ${t("ГБ")}`
+            : "—"}
         </span>
       )}
-      {w.monitorDisk && <span>{t("Диск")}: localStorage</span>}
+      {w.monitorDisk && <span>{t("Время работы")}: {formatUptime(info.uptime)}</span>}
       {w.monitorNetwork && (
         <span>
           {t("Сеть")}:{" "}
@@ -336,9 +357,9 @@ export default function App() {
   // but nothing is persisted until the user finishes.
   const effective: Options = session ? { ...stored, ...session.draft } : stored;
 
-  function changeStored(patch: Partial<Options>) {
+  const changeStored = useCallback((patch: Partial<Options>) => {
     setStored((prev) => ({ ...prev, ...patch }));
-  }
+  }, [setStored]);
 
   function changeDraft(patch: Partial<SetupDraft>) {
     setSession((s) => (s ? { ...s, draft: { ...s.draft, ...patch } } : s));
@@ -433,33 +454,69 @@ function Shell({
     [tbOpen, setTbOpen] = useState(false),
     [trayOpen, setTrayOpen] = useState(false),
     [privateMode, setPrivateMode] = useState(false),
+    [locked, setLocked] = useState(false),
+    [launching, setLaunching] = useState<Id | null>(null),
+    [powerBusy, setPowerBusy] = useState<PowerAction | null>(null),
     [fps, setFps] = useState(0);
   const serial = useRef(1),
-    timer = useRef(0);
+    timer = useRef(0),
+    launchTimer = useRef(0);
   // Set when Welcome finishes through "Open Ruston Settings"; consumed once
   // the exit animation ends and the shell is interactive again.
   const openSettingsAfterSetup = useRef(false);
   const installed = opt.installed;
   const isAvailable = (id: Id) =>
     !CATALOG_IDS.includes(id) || installed.includes(id);
+  const { info: sysInfo, source: sysSource } = useSystemInfo(4000);
 
-  const change = (o: Partial<Options>) => onChangeStored(o);
+  const doLock = useCallback(() => {
+    panelSet("");
+    setTrayOpen(false);
+    setLocked(true);
+  }, []);
 
-  function notify(s: string) {
-    setAlerts((a) => [s, ...a]);
-    const n = opt.ui.notifications;
-    const dnd =
-      n.dnd ||
-      (n.dndSchedule && inTimeRange(new Date(), n.dndStart, n.dndEnd)) ||
-      (n.fullscreenDnd && !!document.fullscreenElement);
-    if (!n.toasts || dnd) return;
-    setToast(s);
-    clearTimeout(timer.current);
-    timer.current = window.setTimeout(
-      () => setToast(""),
-      Math.max(1, n.toastDuration) * 1000,
-    );
-  }
+  const change = useCallback((o: Partial<Options>) => onChangeStored(o), [onChangeStored]);
+
+  const notify = useCallback(
+    (s: string) => {
+      setAlerts((a) => [s, ...a]);
+      const n = opt.ui.notifications;
+      const dnd =
+        n.dnd ||
+        (n.dndSchedule && inTimeRange(new Date(), n.dndStart, n.dndEnd)) ||
+        (n.fullscreenDnd && !!document.fullscreenElement);
+      if (!n.toasts || dnd) return;
+      setToast(s);
+      clearTimeout(timer.current);
+      timer.current = window.setTimeout(
+        () => setToast(""),
+        Math.max(1, n.toastDuration) * 1000,
+      );
+    },
+    [opt.ui.notifications],
+  );
+
+  const doPower = useCallback(
+    async (action: PowerAction) => {
+      if (action === "lock") {
+        doLock();
+        return;
+      }
+      setPowerBusy(action);
+      panelSet("");
+      try {
+        await powerAction(action);
+        notify(
+          action === "reboot" ? t("Перезагрузка…") : t("Выключение…"),
+        );
+      } catch {
+        notify(t("Питание доступно только внутри образа RustonOS."));
+      } finally {
+        setPowerBusy(null);
+      }
+    },
+    [doLock, notify, t],
+  );
 
   function minimizeAll() {
     setWins((a) => a.map((w) => (w.desk === desk ? { ...w, min: true } : w)));
@@ -467,7 +524,7 @@ function Shell({
 
   const patch = (id: Id, o: Partial<Win>) =>
     setWins((a) => a.map((w) => (w.id === id ? { ...w, ...o } : w)));
-  const close = (id: Id) => setWins((a) => a.filter((w) => w.id !== id));
+  const close = useCallback((id: Id) => setWins((a) => a.filter((w) => w.id !== id)), []);
 
   function focus(id: Id) {
     panelSet("");
@@ -482,47 +539,55 @@ function Shell({
     panelSet((v) => (p === v ? "" : p));
   }
 
-  function open(id: Id, arg?: string) {
-    panelSet("");
-    if (id === "zip") {
-      const link = document.createElement("a");
-      link.href = "./RustonOS.zip";
-      link.download = "RustonOS.zip";
-      link.click();
-      return;
-    }
-    if (id === "search") {
-      setQuery(arg || "");
-      panelSet("menu");
-      return;
-    }
-    if (!isAvailable(id)) {
-      notify(
-        t("Приложение «{name}» не установлено. Добавьте его в настройки или Rustic Store.", {
-          name: appNames[id],
-        }),
-      );
-      return;
-    }
-    const sn = serial.current++;
-    setWins((a) => {
-      const w = a.find((w) => w.id === id);
-      return [
-        ...a.filter((w) => w.id !== id),
-        {
-          x: 0,
-          y: 0,
-          max: false,
-          serial: sn,
-          ...w,
-          id,
-          desk,
-          min: false,
-          ...(arg !== undefined ? { arg, serial: sn } : {}),
-        },
-      ];
-    });
-  }
+  const open = useCallback(
+    (id: Id, arg?: string) => {
+      panelSet("");
+      if (id === "zip") {
+        const link = document.createElement("a");
+        link.href = "./RustonOS.zip";
+        link.download = "RustonOS.zip";
+        link.click();
+        return;
+      }
+      if (id === "search") {
+        setQuery(arg || "");
+        panelSet("menu");
+        return;
+      }
+      if (!isAvailable(id)) {
+        notify(
+          t("Приложение «{name}» не установлено. Добавьте его в настройки или Rustic Store.", {
+            name: appNames[id],
+          }),
+        );
+        return;
+      }
+      const sn = serial.current++;
+      // Trigger the dock launch bounce for this app.
+      setLaunching(id);
+      window.clearTimeout(launchTimer.current);
+      launchTimer.current = window.setTimeout(() => setLaunching(null), 620);
+      setWins((a) => {
+        const w = a.find((w) => w.id === id);
+        return [
+          ...a.filter((w) => w.id !== id),
+          {
+            x: 0,
+            y: 0,
+            max: false,
+            serial: sn,
+            ...w,
+            id,
+            desk,
+            min: false,
+            ...(arg !== undefined ? { arg, serial: sn } : {}),
+          },
+        ];
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [desk, installed, notify, t, appNames],
+  );
 
   const visible = wins.filter((w) => !w.min && w.desk === desk),
     active = visible[visible.length - 1]?.id;
@@ -591,9 +656,23 @@ function Shell({
 
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (session) return;
+      if (session || locked) return;
       if (e.key === "Escape") {
         panelSet("");
+        return;
+      }
+      // Alt+Tab cycles through the windows on the current desktop.
+      if (e.altKey && e.key === "Tab" && !e.ctrlKey && !e.metaKey) {
+        const visibleNow = wins
+          .filter((w) => w.desk === desk && !w.min)
+          .sort((a, b) => a.serial - b.serial);
+        if (visibleNow.length) {
+          e.preventDefault();
+          const cur = visibleNow.find((w) => w.id === active);
+          const idx = cur ? visibleNow.indexOf(cur) : visibleNow.length - 1;
+          const next = visibleNow[(idx + (e.shiftKey ? -1 : 1) + visibleNow.length) % visibleNow.length];
+          if (next) open(next.id);
+        }
         return;
       }
       const sc = opt.ui.shortcuts;
@@ -656,7 +735,20 @@ function Shell({
     return () => window.removeEventListener("keydown", key);
     // `open` closes over current desk, installed apps and dictionary.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [desk, session, installed, locale, t, opt.ui.shortcuts, wins, active]);
+  }, [desk, session, locked, installed, locale, t, opt.ui.shortcuts, wins, active]);
+
+  // Lock screen: Enter/Escape/Space returns to the desktop.
+  useEffect(() => {
+    if (!locked) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Enter" || e.key === "Escape" || e.key === " ") {
+        e.preventDefault();
+        setLocked(false);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [locked]);
 
   useEffect(() => {
     function onCopy(e: ClipboardEvent) {
@@ -696,6 +788,7 @@ function Shell({
 
   const drag = useRef({ x: 0, y: 0 });
   const match = (s: string) => s.toLowerCase().includes(query.toLowerCase());
+  const launcherApps = CATALOG_IDS.filter((id) => installed.includes(id));
   const results = ids.filter(
     (id) =>
       isAvailable(id) &&
@@ -738,18 +831,22 @@ function Shell({
     { key: "Корзина", arg: "Корзина" },
   ];
 
-  // Базовые приложения (ядро) всегда на доке: Файлы, Браузер, Store, Часы;
-  // Settings — закреплён последним. Остальные места — по порядку установленных.
+  // Док показывает ВСЕ установленные приложения: сначала закреплённое ядро
+  // (Файлы, Браузер, Store, Часы), затем остальные в порядке каталога,
+  // Settings — отдельной группой в конце. Никакого лимита в 8 иконок.
   const dockPinned: Id[] = ["files", "browser", "store", "clock"];
   const pinnedInstalled = dockPinned.filter((id) => installed.includes(id));
+  const otherInstalled = installed.filter(
+    (id) => id !== "settings" && !dockPinned.includes(id),
+  );
+  const settingsInstalled = installed.includes("settings");
   const dock: ("menu" | Id)[] = [
     "menu",
     ...pinnedInstalled,
-    ...installed
-      .filter((id) => id !== "settings" && !dockPinned.includes(id))
-      .slice(0, Math.max(0, 8 - pinnedInstalled.length)),
-    ...(installed.includes("settings") ? (["settings"] as Id[]) : []),
+    ...otherInstalled,
+    ...(settingsInstalled ? (["settings"] as Id[]) : []),
   ];
+  const dockApps = dock.filter((id): id is Id => id !== "menu");
 
   const ui = opt.ui;
   const a = ui.appearance;
@@ -898,29 +995,45 @@ function Shell({
     });
   }
 
+  const runIds = useMemo(() => wins.map((w) => w.id), [wins]);
+  const systemValue = useMemo<OS>(
+    () => ({
+      open,
+      docs,
+      update,
+      opt,
+      change,
+      notify,
+      run: runIds,
+      close,
+      installed,
+      setup: onStartSetup,
+      appNames,
+    }),
+    [
+      open,
+      docs,
+      update,
+      opt,
+      change,
+      notify,
+      runIds,
+      close,
+      installed,
+      onStartSetup,
+      appNames,
+    ],
+  );
+
   return (
-    <System.Provider
-      value={{
-        open,
-        docs,
-        update,
-        opt,
-        change,
-        notify,
-        run: wins.map((w) => w.id),
-        close,
-        now,
-        installed,
-        setup: onStartSetup,
-        appNames,
-      }}
-    >
+    <System.Provider value={systemValue}>
       <>
         <div
           className="shell-root"
           inert={session ? true : undefined}
           aria-hidden={session ? true : undefined}
         >
+          <NowContext.Provider value={now}>
           <main
             className={shellClass}
             style={
@@ -1043,25 +1156,23 @@ function Shell({
                   role="group"
                   aria-label={t("Приложения")}
                 >
-                  {dock
-                    .filter((id): id is Id => id !== "menu")
-                    .map((id) => (
-                      <button
-                        key={id}
-                        data-label={appNames[id]}
-                        aria-label={appNames[id]}
-                        onClick={() =>
-                          active === id && !panel
-                            ? patch(id, { min: true })
-                            : open(id)
-                        }
-                      >
-                        <Icon id={id} />
-                        {wins.some((w) => w.id === id && w.desk === desk) && (
-                          <small />
-                        )}
-                      </button>
-                    ))}
+                  {dockApps.map((id) => (
+                    <button
+                      key={id}
+                      data-label={appNames[id]}
+                      aria-label={appNames[id]}
+                      onClick={() =>
+                        active === id && !panel
+                          ? patch(id, { min: true })
+                          : open(id)
+                      }
+                    >
+                      <Icon id={id} />
+                      {wins.some((w) => w.id === id && w.desk === desk) && (
+                        <small />
+                      )}
+                    </button>
+                  ))}
                 </div>
               )}
               <div className="grow" />
@@ -1129,6 +1240,16 @@ function Shell({
                     >
                       <Bell size={17} />
                       {alerts.length > 0 && <em />}
+                    </button>
+                  )}
+                  {tb.showQuick && (
+                    <button
+                      className={"powerMini" + (panel === "power" ? " on" : "")}
+                      onClick={() => toggle("power")}
+                      title={t("Питание")}
+                      aria-label={t("Питание")}
+                    >
+                      <Power size={17} />
                     </button>
                   )}
                   {tb.showDesktopButton && (
@@ -1354,31 +1475,72 @@ function Shell({
               );
             })}
             {tb.appsPlacement === "dock" && (
-            <nav className="glass" onPointerDown={(e) => e.stopPropagation()}>
-              {dock.map((id) => (
-                <div
-                  key={id}
-                  className={id === "files" || id === "settings" ? "split" : ""}
+              <nav
+                className="glass dock"
+                onPointerDown={(e) => e.stopPropagation()}
+                aria-label={t("Приложения")}
+              >
+                <button
+                  className={"dockBtn dockStart" + (panel === "menu" ? " is-active" : "")}
+                  aria-label={t("Приложения")}
+                  aria-expanded={panel === "menu"}
+                  onClick={() => toggle("menu")}
                 >
-                  <button
-                    data-label={id === "menu" ? t("Приложения") : appNames[id]}
-                    aria-label={id === "menu" ? t("Приложения") : appNames[id]}
-                    onClick={() =>
-                      id === "menu"
-                        ? toggle("menu")
-                        : active === id && !panel
-                          ? patch(id, { min: true })
-                          : open(id)
-                    }
-                  >
-                    <Icon id={id} />
-                    {wins.some((w) => w.id === id && w.desk === desk) && (
-                      <small />
-                    )}
-                  </button>
-                </div>
-              ))}
-            </nav>
+                  <span className="dockIco">
+                    <Icon id="menu" />
+                  </span>
+                  <span className="dockTip" role="tooltip">
+                    <b>{t("Все приложения")}</b>
+                    <small>{installed.length} {t("установлено")}</small>
+                  </span>
+                </button>
+                <span className="dockSep" aria-hidden />
+                {dockApps.map((id, idx) => {
+                  const win = wins.find((w) => w.id === id);
+                  const isRunning = !!win && win.desk === desk;
+                  const isActive = active === id && !panel;
+                  const isMin = isRunning && win?.min;
+                  const split = id === "settings" && idx > 0;
+                  return (
+                    <span
+                      key={id}
+                      className={"dockSlot" + (split ? " split" : "")}
+                    >
+                      <button
+                        className={
+                          "dockBtn" +
+                          (isRunning ? " is-running" : "") +
+                          (isActive ? " is-active" : "") +
+                          (isMin ? " is-min" : "") +
+                          (launching === id ? " is-launching" : "")
+                        }
+                        aria-label={appNames[id]}
+                        aria-pressed={isRunning}
+                        onClick={() =>
+                          isActive ? patch(id, { min: true }) : open(id)
+                        }
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (isRunning) close(id);
+                          else open(id);
+                        }}
+                      >
+                        <span className="dockIco">
+                          <Icon id={id} />
+                        </span>
+                        <span className="dockTip" role="tooltip">
+                          <b>{appNames[id]}</b>
+                          {isRunning && (
+                            <small>{isMin ? t("Свернуто") : t("Открыто")}</small>
+                          )}
+                        </span>
+                        <span className="dockDot" aria-hidden />
+                      </button>
+                    </span>
+                  );
+                })}
+              </nav>
             )}
             {panel && (
               <>
@@ -1389,6 +1551,12 @@ function Shell({
                 >
                   {panel === "menu" ? (
                     <>
+                      <div className="menuHead">
+                        <b>{query ? t("Результаты поиска") : t("Все приложения")}</b>
+                        <span className="muted">
+                          {query ? results.length : launcherApps.length}
+                        </span>
+                      </div>
                       <label className="search">
                         <Search size={18} />
                         <input
@@ -1404,27 +1572,165 @@ function Shell({
                           }}
                         />
                       </label>
-                      <div className="apps">
-                        {results.map((id) => (
-                          <button key={id} onClick={() => open(id)}>
-                            <Icon id={id} />
-                            {appNames[id].replace("Rustic ", "")}
-                          </button>
-                        ))}
-                      </div>
+                      {query ? (
+                        <div className="apps">
+                          {results.map((id) => (
+                            <button key={id} onClick={() => open(id)}>
+                              <Icon id={id} />
+                              <span>{appNames[id].replace("Rustic ", "")}</span>
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="menuGroups">
+                          {CATEGORIES.map((c) => {
+                            const list = launcherApps.filter(
+                              (id) =>
+                                CATALOG.find((a) => a.id === id)?.category === c.id,
+                            );
+                            if (!list.length) return null;
+                            return (
+                              <section key={c.id} className="menuGroup">
+                                <h4>{t(c.label)}</h4>
+                                <div className="apps">
+                                  {list.map((id) => (
+                                    <button key={id} onClick={() => open(id)}>
+                                      <Icon id={id} />
+                                      <span>{appNames[id].replace("Rustic ", "")}</span>
+                                    </button>
+                                  ))}
+                                </div>
+                              </section>
+                            );
+                          })}
+                        </div>
+                      )}
                       {query &&
                         found.map((d) => (
-                          <button key={d.name} onClick={() => read(d)}>
+                          <button key={d.name} className="menuDoc" onClick={() => read(d)}>
                             {d.name}
                           </button>
                         ))}
-                      {!results.length &&
-                        !found.length &&
-                        t("Ничего не найдено")}
+                      {query && !results.length && !found.length && (
+                        <div className="uc-empty">{t("Ничего не найдено")}</div>
+                      )}
+                    </>
+                  ) : panel === "power" ? (
+                    <>
+                      <h3>{t("Питание")}</h3>
+                      <div className="powerGrid">
+                        <button onClick={() => doPower("lock")}>
+                          <Lock size={18} />
+                          <span>{t("Заблокировать")}</span>
+                        </button>
+                        <button
+                          onClick={() => doPower("reboot")}
+                          disabled={powerBusy !== null}
+                        >
+                          <RotateCcw size={18} />
+                          <span>{powerBusy === "reboot" ? t("Перезагрузка…") : t("Перезагрузить")}</span>
+                        </button>
+                        <button
+                          className="danger"
+                          onClick={() => doPower("poweroff")}
+                          disabled={powerBusy !== null}
+                        >
+                          <PowerOff size={18} />
+                          <span>{powerBusy === "poweroff" ? t("Выключение…") : t("Выключить")}</span>
+                        </button>
+                        <button onClick={() => { panelSet(""); setLocked(true); }}>
+                          <LockOpen size={18} />
+                          <span>{t("Экран блокировки")}</span>
+                        </button>
+                      </div>
+                      <div className="powerHint muted">
+                        {t("В образе RustonOS команды выполняет системный демон на Rust.")}
+                      </div>
                     </>
                   ) : panel === "quick" ? (
                     <>
-                      <h3>{t("Быстрые настройки")}</h3>
+                      <div className="quickHead">
+                        <div>
+                          <b>{t("Быстрые настройки")}</b>
+                          <small>
+                            {sysSource === "native"
+                              ? `${sysInfo.hostname} · Rust sysd`
+                              : `RustonOS · ${t("веб-режим")}`}
+                          </small>
+                        </div>
+                        <button
+                          className="quickPower"
+                          onClick={() => toggle("power")}
+                          title={t("Питание")}
+                          aria-label={t("Питание")}
+                        >
+                          <Power size={16} />
+                        </button>
+                      </div>
+                      <div className="quickSliders">
+                        <label className="qSlider">
+                          <Sun size={17} />
+                          <input
+                            type="range"
+                            min={35}
+                            value={opt.brightness}
+                            onChange={(e) =>
+                              change({ brightness: +e.target.value })
+                            }
+                          />
+                          <span>{opt.brightness}%</span>
+                        </label>
+                        <label className="qSlider">
+                          <Volume2 size={17} />
+                          <input
+                            type="range"
+                            value={opt.volume}
+                            onChange={(e) => change({ volume: +e.target.value })}
+                          />
+                          <span>{opt.volume}%</span>
+                        </label>
+                      </div>
+                      <div className="quickGrid">
+                        <button
+                          className={!opt.light ? "on" : ""}
+                          onClick={() => change({ light: !opt.light })}
+                        >
+                          {opt.light ? <Sun size={17} /> : <Moon size={17} />}
+                          <span>{t(opt.light ? "Светлая тема" : "Тёмная тема")}</span>
+                        </button>
+                        <button
+                          className={dsp.nightLight ? "on" : ""}
+                          onClick={() =>
+                            change({
+                              ui: {
+                                ...opt.ui,
+                                display: { ...dsp, nightLight: !dsp.nightLight },
+                              },
+                            })
+                          }
+                        >
+                          <Moon size={17} />
+                          <span>{t("Ночной свет")}</span>
+                        </button>
+                        <button
+                          className={notif.dnd ? "on" : ""}
+                          onClick={() =>
+                            change({
+                              ui: {
+                                ...opt.ui,
+                                notifications: { ...notif, dnd: !notif.dnd },
+                              },
+                            })
+                          }
+                        >
+                          <BellOff size={17} />
+                          <span>{t("Не беспокоить")}</span>
+                        </button>
+                        <button onClick={doLock}>
+                          <Lock size={17} />
+                          <span>{t("Заблокировать")}</span>
+                        </button>
+                      </div>
                       <div className="desks">
                         {[1, 2, 3].map((n) => (
                           <button
@@ -1435,37 +1741,19 @@ function Shell({
                               panelSet("");
                             }}
                           >
-                            <LayoutGrid size={16} />
+                            <LayoutGrid size={15} />
                             {t("Рабочий стол {n}", { n })}
-                            {n === desk && <Check size={16} />}
+                            {n === desk && <Check size={15} />}
                           </button>
                         ))}
                       </div>
-                      <label>
-                        <Sun />
-                        <input
-                          type="range"
-                          min={35}
-                          value={opt.brightness}
-                          onChange={(e) =>
-                            change({ brightness: +e.target.value })
-                          }
-                        />
-                      </label>
-                      <label>
-                        <Volume2 />
-                        <input
-                          type="range"
-                          value={opt.volume}
-                          onChange={(e) => change({ volume: +e.target.value })}
-                        />
-                      </label>
-                      <button onClick={() => change({ light: !opt.light })}>
-                        {t(opt.light ? "Тёмная тема" : "Светлая тема")}
-                      </button>
-                      <button onClick={() => open("settings")}>
-                        {t("Все настройки")}
-                      </button>
+                      <div className="quickFoot">
+                        <button onClick={() => open("settings")}>
+                          <SettingsIcon size={16} />
+                          {t("Все настройки")}
+                        </button>
+                        <span className="muted">{formatUptime(sysInfo.uptime)}</span>
+                      </div>
                     </>
                   ) : panel === "bell" ? (
                     <>
@@ -1530,7 +1818,33 @@ function Shell({
             {ui.advanced.fpsOverlay && fps > 0 && (
               <div className="fpsOverlay">{fps} FPS</div>
             )}
+            {locked && (
+              <div
+                className="lockScreen"
+                role="dialog"
+                aria-modal="true"
+                aria-label={t("Экран блокировки")}
+                onClick={() => setLocked(false)}
+              >
+                <div className="lockGlow" />
+                <div className="lockTime">
+                  {formatTime(now, { hour: "2-digit", minute: "2-digit" })}
+                </div>
+                <div className="lockDate">
+                  {formatDate(now, { weekday: "long", day: "numeric", month: "long" })}
+                </div>
+                <div className="lockUser">
+                  <span className="lockAvatar">R</span>
+                  <b>ruston</b>
+                </div>
+                <div className="lockHint">
+                  <LockOpen size={16} />
+                  {t("Нажмите или нажмите Enter, чтобы разблокировать")}
+                </div>
+              </div>
+            )}
           </main>
+          </NowContext.Provider>
         </div>
 
         {session && (

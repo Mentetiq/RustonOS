@@ -18,12 +18,15 @@
 
 Первый загрузочный образ RustonOS — `distro/` (подробности в [`distro/README.md`](distro/README.md)):
 
-- собирается workflow **Distro** в GitHub Actions (артефакт `rustonos-distro`: `rustonos-alpha.qcow2`, `SHA256SUMS`, `BUILD-INFO`, ~420 МБ);
-- внутри: наше ядро `6.18.68-rustonos`, Debian 12 bookworm (minbase), systemd, Xorg (fbdev), openbox и Chromium в kiosk-режиме с собранной веб-оболочкой `/opt/rustonos`;
-- автологин `ruston` на tty1 → `startx` → Chromium открывает `http://127.0.0.1:8080/` на весь экран: обои, верхняя панель, док, Rustic AI и остальные приложения — тот самый внешний вид из HTML-прототипа;
-- запуск в QEMU: `qemu-system-x86_64 -m 3072 -smp 2 -vga std -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio -netdev user,id=n0 -device virtio-net-pci,netdev=n0`.
+- собирается workflow **Distro** в GitHub Actions (артефакт `rustonos-distro`: `rustonos-alpha.qcow2` для QEMU, `rustonos-alpha.vdi` для VirtualBox, `SHA256SUMS`, `BUILD-INFO`);
+- внутри: наше ядро `6.18.68-rustonos` (virtio-blk/net, AHCI/SATA, vmwgfx, боховский DRM, USB HID), Debian 12 bookworm (minbase), systemd, Xorg (fbdev), openbox и Chromium в kiosk-режиме с собранной веб-оболочкой `/opt/rustonos`;
+- **`rustonos-sysd`** — нативный демон на Rust (`crates/sysd`, без внешних зависимостей, ~280 КБ): `GET /api/system` отдаёт нагрузку CPU, память, uptime, процессы из `/proc`, `POST /api/power` принимает только `reboot`/`poweroff`/`lock` (loopback `127.0.0.1:8082`, проверка Host/Origin, CORS только для локальной оболочки). Сервис `rustonos-sysd.service`;
+- **`rustonos-appd`** — установщик приложений из вшитого каталога 73 позиций на `127.0.0.1:8081` (с CORS для `http://127.0.0.1:8080`, чтобы кнопки «Установить» работали из kiosk-браузера);
+- автологин `ruston` на tty1 → `startx` → Chromium открывает `http://127.0.0.1:8080/` на весь экран: обои, верхняя панель, док, Rustic AI и остальные приложения;
+- запуск в QEMU: `qemu-system-x86_64 -m 3072 -smp 2 -vga std -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio -netdev user,id=n0 -device virtio-net-pci,netdev=n0`;
+- запуск в VirtualBox: `distro\run-vbox.cmd` (или `.\distro\run-vbox.ps1`) — VM с SATA/AHCI, VMSVGA и VDI-диском; root в GRUB ищется по `root=UUID=…`, поэтому образ работает и на virtio, и на SATA.
 
-Ограничения alpha: только BIOS/MBR и QEMU-железо (virtio-blk/net, VGA std, PS/2), установщика и UEFI пока нет.
+Ограничения alpha: только BIOS/MBR; драйверы реального ПК (NVMe, Wi-Fi, GPU NVIDIA) не включены; установщика на диск и UEFI пока нет.
 
 ## Запуск веб-прототипа
 
@@ -40,7 +43,7 @@
 - **Тема:** тёмная или светлая, применяется сразу и переключает панель, док, окна и превью; обои остаются прежними, как в оболочке.
 - **Связь с Ruston Settings:** над встроенной WASM-панелью Settings находится нативная полоса RustonOS с выбором языка, счётчиком и иконками набора приложений и кнопками «Изменить набор» (открывает Welcome сразу на шаге приложений) и «Пройти приветствие заново» (с первого шага). Общий `rustic-options` и `localStorage['ruston-settings']` синхронизируются в обе стороны: смена языка в нативном селекторе применяется к оболочке, Welcome и iframe Settings; выбор в самом iframe возвращается в оболочку. В конце Welcome кнопка «Открыть Ruston Settings» завершает настройку и сразу открывает Settings. Повторный запуск можно отменить (Esc) — тогда черновик не сохраняется. Для разработки: `/?welcome=1`.
 - **Хранение:** `rustic-options` содержит `locale`, `installed`, `light`, `onboarded`, `hue`, `motion`, `size`, `volume`, `brightness`. Старые сохранения нормализуются в `src/settings.ts`.
-- **Локализация:** оболочка, мастер, каталог приложений и все встроенные приложения переведены на все 11 языков (557 строк на локаль). Приветствие, оболочка и часто используемые экраны переведены вручную; длинный хвост подписей внутри приложений — машинный перевод с защитой брендов и плейсхолдеров, перед публичным релизом желательна вычитка носителями. Строгая проверка полноты и плейсхолдеров — `npm run check:i18n -- --strict`.
+- **Локализация:** оболочка, мастер, каталог приложений и все встроенные приложения переведены на все 11 языков (582 строки на локаль). Приветствие, оболочка и часто используемые экраны переведены вручную; длинный хвост подписей внутри приложений — машинный перевод с защитой брендов и плейсхолдеров, перед публичным релизом желательна вычитка носителями. Строгая проверка полноты и плейсхолдеров — `npm run check:i18n -- --strict`.
 - **RTL:** арабский переключает `dir="rtl"` у `<html>`; мастер, оболочка и основные окна используют логические CSS-свойства. В дистрибутив добавлены шрифты `fonts-noto-core` и `fonts-noto-cjk` для арабского, китайского и японского.
 
 ## Приложения
@@ -81,9 +84,13 @@ RustonOS интегрирован с [Rustyard](https://rustyard.store) — от
 
 ## Управление
 
-- Нажмите на краба или сетку в доке, чтобы открыть приложения. Ctrl+K — поиск. Super+Space, Alt+Space или Ctrl+Space — ассистент, если сочетание не перехвачено системой.
+- **Док внизу** показывает все установленные приложения (без лимита в 8 иконок): кнопка-лаунчер слева, закреплённые Файлы/Браузер/Store/Часы, остальные по порядку, Settings отдельной группой. У запущенных приложений — точка, у активного — акцентная полоска. Наведение поднимает иконку с масштабированием (настраивается в Settings → Док), соседние иконки слегка приподнимаются, запуск даёт bounce-анимацию. Правый клик по иконке закрывает окно приложения. Всплывающая подсказка показывает имя и состояние («Открыто» / «Свернуто»). На узких экранах док прокручивается по горизонтали.
+- **Лаунчер** (кнопка-сетка в доке или краб в верхней панели): поиск по приложениям и документам, группы «Система», «Работа и учёба», «Творчество и медиа», «Rustyard», счётчик установленных приложений.
+- **Сверху справа**: поиск (Ctrl+K), трей, быстрые настройки (яркость, громкость, тема, ночной свет, «Не беспокоить», блокировка, переключатель рабочих столов, статус `rustonos-sysd`) и отдельная кнопка «Питание» — заблокировать, перезагрузить, выключить. В образе команды выполняет `rustonos-sysd`, в браузере показывается подсказка.
+- **Экран блокировки**: крупные часы, дата, пользователь; разблокировка кликом, Enter, пробелом или Esc. `Alt+Tab` переключает окна текущего рабочего стола, `Ctrl+K` — поиск, `Super+Space` / `Alt+Space` / `Ctrl+Space` — ассистент (если сочетание не перехвачено системой).
 - Двойной щелчок по заголовку разворачивает окно. Значок активного приложения в доке сворачивает и восстанавливает его. Три рабочих стола выбираются в верхней строке. Повторный запуск приложения переносит существующее окно на текущий стол.
-- Контекстное меню рабочего стола: полный экран, настройки и ZIP. Архив не содержит сам себя. Для обновления ссылки на скачивание соберите архив из корня до запуска сборки (без артефактов `kernel/out`, `kernel/.work`, `distro/out`, `distro/.work`): `zip -r public/RustonOS.zip .gitattributes .gitignore README.md APPS.md index.html package*.json tsconfig.json vite.config.ts Cargo.toml Cargo.lock crates scripts src public/sunset.jpg public/apps kernel/README.md kernel/build.sh kernel/version kernel/configs kernel/init distro/README.md distro/build.sh distro/rootfs-overlay distro/screenshot-alpha.png distro/run-vm.ps1 distro/run-vm.cmd .github`.
+- **Производительность:** тик часов вынесен в отдельный `NowContext` (`src/now.ts`), поэтому раз в секунду перерисовываются только часы и календарь, а не все окна; контекст `System` мемоизирован, тяжёлые окна не перерисовываются при перетаскивании других окон. Rust Clock собран WASM, `rustonos-sysd` читает `/proc` без аллокаций на запрос.
+- Контекстное меню рабочего стола: полный экран, настройки и ZIP. Архив не содержит сам себя. Для обновления ссылки на скачивание соберите архив из корня до запуска сборки (без артефактов `kernel/out`, `kernel/.work`, `distro/out`, `distro/.work`): `zip -r public/RustonOS.zip .gitattributes .gitignore README.md APPS.md index.html package*.json tsconfig.json vite.config.ts Cargo.toml Cargo.lock crates scripts src public/sunset.jpg public/apps public/settings kernel/README.md kernel/build.sh kernel/version kernel/configs kernel/init distro/README.md distro/build.sh distro/rootfs-overlay distro/screenshot-alpha.png distro/run-vm.ps1 distro/run-vm.cmd distro/run-vbox.ps1 distro/run-vbox.cmd .github`.
 - Команды ассистента: «открой терминал», «найди main», «проверь систему», «светлая тема». Голосовой ввод зависит от браузера, может использовать сетевую службу и требует разрешения.
 - Для диалога запустите локальную Ollama с загруженной моделью. Укажите точное имя модели в Ruston Settings. Браузеру нужен доступ к http://localhost:11434/api/chat с адреса веб-приложения. В этом режиме при запросе к модели отправляется текущая история переписки. При отключении модели очистите поле. Модель не исполняет команды и не получает доступ к файлам.
 
@@ -94,6 +101,12 @@ Clock работает, пока открыта страница RustonOS: бу�
 ## Структура
 
 - src/App.tsx — оболочка, управление окнами, рабочие столы, состояние, поиск и уведомления.
+- src/shell.css — новый док, лаунчер, быстрые настройки, панель питания, экран блокировки и панель системного монитора.
+- src/now.ts — отдельный контекст часов для календаря (меньше перерисовок).
+- src/system.tsx — клиент `rustonos-sysd`: `/api/system`, `/api/power` и хук `useSystemInfo`.
+- crates/sysd/ — нативный Rust-демон системы (метрики `/proc`, безопасные `reboot`/`poweroff`/`lock`, без внешних зависимостей; `cargo test -p rustonos-sysd`).
+- distro/rootfs-overlay/etc/systemd/system/rustonos-sysd.service — systemd-юнит демона (loopback `127.0.0.1:8082`, hardening).
+- distro/run-vbox.ps1, distro/run-vbox.cmd — запуск/создание VM в VirtualBox (VDI, SATA/AHCI, VMSVGA).
 - src/apps.tsx — приложения (включая Media, Paint, Clipboard, Vault, Archive и Screenshot), голосовой ввод, маршрутизация команд и адаптер Ollama.
 - src/clip.ts — история буфера обмена для Clipboard.
 - src/rustyard.ts — клиент открытого API Rustyard, типы, кэш и офлайн-фолбэк.

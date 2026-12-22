@@ -22,6 +22,12 @@ HOST = "127.0.0.1"
 PORT = int(os.environ.get("RUSTONOS_APPD_PORT", "8081"))
 MAX_BODY = 65536
 SAFE = re.compile(r"^[A-Za-z0-9._-]+$")
+ALLOWED_ORIGINS = {
+    "http://127.0.0.1:8080",
+    "http://localhost:8080",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+}
 
 CATALOG = {}
 BY_ID = {}
@@ -80,6 +86,19 @@ def run_job(job_id, entries, remove):
     with JOBS_LOCK:
         JOBS[job_id]["state"] = "running"
     env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+    # The alpha image ships without apt lists; refresh them before the first
+    # apt install so package recipes really work in the VM.
+    if not remove and any(
+        ((BY_ID.get(i) or {}).get("recipe") or {}).get("kind") == "apt" for i in entries
+    ):
+        lines.append("$ apt-get update")
+        log(f"job {job_id}: apt-get update")
+        try:
+            upd = subprocess.run(["apt-get", "update"], env=env, stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, text=True, timeout=600)
+            lines.append(upd.stdout.strip()[-3000:] if upd.stdout.strip() else "(без вывода)")
+        except Exception as exc:
+            lines.append(f"apt-get update: {exc}")
     for app_id in entries:
         app = BY_ID.get(app_id)
         if not app:
@@ -162,6 +181,16 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         log("%s - %s" % (self.address_string(), fmt % args))
 
+    def _origin(self):
+        origin = self.headers.get("Origin")
+        return origin if origin in ALLOWED_ORIGINS else None
+
+    def _cors(self):
+        origin = self._origin()
+        if origin:
+            self.send_header("Access-Control-Allow-Origin", origin)
+            self.send_header("Vary", "Origin")
+
     def _json(self, code, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
@@ -169,17 +198,31 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self._cors()
         self.end_headers()
         self.wfile.write(body)
 
     def _allowed(self):
         host = self.headers.get("Host", "")
         parsed = urlparse(self.path)
+        origin = self.headers.get("Origin")
         return (
             self.client_address[0] == "127.0.0.1"
             and host.split(":")[0] in ("127.0.0.1", "localhost")
             and parsed.path.startswith("/api/")
+            and (origin is None or origin in ALLOWED_ORIGINS)
         )
+
+    def do_OPTIONS(self):
+        if not self._allowed():
+            return self._json(403, {"error": "forbidden"})
+        self.send_response(204)
+        self._cors()
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Max-Age", "600")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
 
     def _body(self):
         length = int(self.headers.get("Content-Length", "0"))

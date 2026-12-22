@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/clock-core", "crates/clock-app"]
+members = ["crates/clock-core", "crates/clock-app", "crates/sysd"]
 resolver = "3"
 
 [workspace.package]

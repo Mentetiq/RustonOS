@@ -58,6 +58,8 @@ import {
   type ClipItem,
 } from "./clip";
 import { copyText, downloadBlob, downloadBytes, fmtSize } from "./utils/browser";
+import { useNow } from "./now";
+import { formatUptime, gbFromKb, useSystemInfo } from "./system";
 import StoreApp from "./store";
 import PrismApp from "./prism";
 import ArgusApp from "./argus";
@@ -688,7 +690,7 @@ function Calculator() {
   );
 }
 function Calendar() {
-  const { now } = useOS(),
+  const now = useNow(),
     { info, formatDate } = useI18n(),
     [offset, shift] = useState(0),
     first = new Date(now.getFullYear(), now.getMonth() + offset, 1),
@@ -1945,8 +1947,90 @@ function ScreenshotApp() {
   );
 }
 
+function SystemDashboard() {
+  const { run, close, appNames } = useOS(),
+    { t } = useI18n(),
+    { info, source } = useSystemInfo(1500);
+  const usedKb = Math.max(0, info.memTotalKb - info.memAvailableKb);
+  const memPct = info.memTotalKb > 0 ? Math.min(100, (usedKb / info.memTotalKb) * 100) : 0;
+  const cpu = info.cpuPercent;
+  return (
+    <div className="box monitorBox">
+      <div className="monitorHead">
+        <div>
+          <h2>{t("Система")}</h2>
+          <span className="muted">
+            {info.hostname} · {info.kernel || t("Браузер")}
+          </span>
+        </div>
+        <span className={"sysBadge " + source}>
+          {source === "native" ? "Rust sysd" : t("веб-режим")}
+        </span>
+      </div>
+      <div className="sysGrid">
+        <div className="sysCard">
+          <small>{t("Нагрузка CPU")}</small>
+          <b>{cpu === null ? "—" : `${cpu.toFixed(1)}%`}</b>
+          <div className="sysBar">
+            <i style={{ width: `${cpu === null ? 8 : Math.min(100, cpu)}%` }} />
+          </div>
+          <span className="muted">
+            {t("Ядра: {cores}", { cores: info.cpus })} · load{" "}
+            {info.load.length ? info.load.map((n) => n.toFixed(2)).join(" ") : "—"}
+          </span>
+        </div>
+        <div className="sysCard">
+          <small>{t("Память")}</small>
+          <b>
+            {info.memTotalKb > 0
+              ? `${gbFromKb(usedKb)} / ${gbFromKb(info.memTotalKb)} ${t("ГБ")}`
+              : "—"}
+          </b>
+          <div className="sysBar">
+            <i style={{ width: `${memPct}%` }} />
+          </div>
+          <span className="muted">
+            {t("Свободно: {v} ГБ", { v: gbFromKb(info.memAvailableKb) })}
+          </span>
+        </div>
+        <div className="sysCard">
+          <small>{t("Время работы")}</small>
+          <b>{formatUptime(info.uptime)}</b>
+          <span className="muted">{navigator.onLine ? t("В сети") : t("Не в сети")}</span>
+        </div>
+        <div className="sysCard">
+          <small>{t("Процессы")}</small>
+          <b>{info.processes || "—"}</b>
+          <span className="muted">{t("Открытые окна: {n}", { n: run.length })}</span>
+        </div>
+      </div>
+      {source !== "native" && (
+        <div className="ry-note">
+          {t("Собственный демон Rust недоступен — показаны данные браузера.")}
+        </div>
+      )}
+      <h3>{t("Приложения · {n}", { n: run.length })}</h3>
+      {run.map((i) => (
+        <div className="row" key={i}>
+          <Icon id={i} />
+          {appNames[i]}
+          <button
+            onClick={() =>
+              confirm(
+                t("Закрыть приложение? Несохранённые изменения будут потеряны."),
+              ) && close(i)
+            }
+          >
+            {t("Завершить")}
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Content({ id, arg }: { id: Id; arg?: string }) {
-  const { opt, run, close, appNames } = useOS(),
+  const { opt } = useOS(),
     { t } = useI18n();
   switch (id) {
     case "ai":
@@ -2005,32 +2089,7 @@ export function Content({ id, arg }: { id: Id; arg?: string }) {
       // Rust (Leptos/WASM) app: clock, timer, stopwatch and alarms.
       return <ClockApp />;
     case "monitor":
-      return (
-        <div className="box">
-          <h2>{t("Приложения · {n}", { n: run.length })}</h2>
-          <p>
-            {t("Логических ядер: {cores} · {status}", {
-              cores: navigator.hardwareConcurrency,
-              status: navigator.onLine ? t("В сети") : t("Не в сети"),
-            })}
-          </p>
-          {run.map((i) => (
-            <div className="row" key={i}>
-              <Icon id={i} />
-              {appNames[i]}
-              <button
-                onClick={() =>
-                  confirm(
-                    t("Закрыть приложение? Несохранённые изменения будут потеряны."),
-                  ) && close(i)
-                }
-              >
-                {t("Завершить")}
-              </button>
-            </div>
-          ))}
-        </div>
-      );
+      return <SystemDashboard />;
     default:
       return null;
   }

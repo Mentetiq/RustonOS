@@ -1,0 +1,13 @@
+[package]
+name = "rustonos-sysd"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Small native Rust system daemon for RustonOS: /proc metrics and safe power actions over loopback HTTP"
+
+[[bin]]
+name = "rustonos-sysd"
+path = "src/main.rs"
+
+[dependencies]

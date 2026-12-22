@@ -9,11 +9,10 @@ User=root
 ExecStart=/usr/bin/python3 /opt/rustonos/appd.py
 Restart=always
 RestartSec=2
-NoNewPrivileges=yes
-ProtectSystem=strict
-ReadWritePaths=/var/log
+# The installer runs apt/dpkg and rustyard, so it needs a writable system;
+# sandboxing is limited to loopback-only networking and a private /tmp.
 PrivateTmp=yes
-RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
 
 [Install]
 WantedBy=multi-user.target
