@@ -77,6 +77,9 @@ Without `-serial stdio` (in the background) serial can go to a file or TCP. For 
 
 ## Alpha limitations
 
+> Testing in a VM (or on an old computer you do not mind wiping) is recommended - this is an early alpha, not a daily driver. Please report shortcomings as issues (see [`docs/ALPHA-TESTING.md`](../docs/ALPHA-TESTING.md)).
+
+
 - BIOS/MBR only (UEFI boot and an ISO image come later).
 - Virtualization targets: QEMU (virtio-blk/net, VGA std) and VirtualBox (SATA/AHCI, VMSVGA, PS/2). Drivers for real PCs (NVMe, network cards, Wi-Fi, NVIDIA GPUs) are not included.
 - Chromium runs with `--disable-gpu` (software rendering) and its normal sandbox (needs `CONFIG_USER_NS=y` in the kernel).

@@ -2,6 +2,8 @@
 
 `rustonos-alpha` is the only release that exists, and it needs testers more than features. This page is the checklist and the reporting guide.
 
+> Test in a **virtual machine** first, or on an **old computer** you do not mind wiping - not on your main machine. And write down what feels off: every comment about a shortcoming helps, even "the dock animation feels slow".
+
 ## What you need
 
 - QEMU (or VirtualBox) and 2-4 GB of RAM for the VM
