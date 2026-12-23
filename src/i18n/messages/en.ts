@@ -262,6 +262,8 @@ const enCore: Record<string, string> = {
   "Есть ошибки": "Failed",
   "Выполняется…": "Running…",
   "Список RustonOS · 73": "RustonOS list · 73",
+  "Очистить все": "Clear all",
+  "Звук уведомлений": "Notification sound",
 };
 
 const en: Record<string, string> = { ...enCore, ...enApps };

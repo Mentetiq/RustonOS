@@ -208,6 +208,8 @@
   "Есть ошибки": "Başarısız",
   "Выполняется…": "Çalışıyor…",
   "Список RustonOS · 73": "RustonOS listesi · 73",
+  "Очистить все": "Tümünü temizle",
+  "Звук уведомлений": "Bildirim sesi",
 };
 
 export default tr;

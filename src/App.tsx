@@ -18,6 +18,7 @@ import {
   Minus,
   Square,
   X,
+  Trash2,
   Search,
   Sun,
   Download,
@@ -64,6 +65,7 @@ import Welcome from "./onboarding/Welcome";
 import { CLOCK_ATTENTION_EVENT, ensureClockRuntime } from "./clock/runtime";
 import "./shell.css";
 import { NowContext } from "./now";
+import { playNoticeSound, unlockAudio, type SoundKind } from "./sound";
 import { formatUptime, gbFromKb, powerAction, useSystemInfo, type PowerAction } from "./system";
 import { useUpdates } from "./updates";
 
@@ -123,6 +125,75 @@ export function saved<T>(
 }
 
 export type Doc = { name: string; text: string; trash?: boolean };
+
+/** A notification entry: what the toast shows and the bell panel keeps. */
+export type NoticeAction = { label: string; app: Id; tab?: string };
+export type Notice = {
+  id: string;
+  /** App the notification came from (icon); null means RustonOS itself. */
+  app: Id | null;
+  title: string;
+  body: string;
+  at: number;
+  tone: SoundKind;
+  action?: NoticeAction;
+};
+export type NotifyOptions = {
+  app?: Id;
+  title?: string;
+  tone?: SoundKind;
+  action?: NoticeAction;
+};
+
+function NoticeCard({
+  notice,
+  compact,
+  hidden,
+  onClose,
+  onAction,
+  progress,
+}: {
+  notice: Notice;
+  compact?: boolean;
+  hidden?: boolean;
+  onClose?: () => void;
+  onAction?: () => void;
+  progress?: number;
+}) {
+  const { t, formatTime, appNames } = useI18n();
+  const appName = notice.app ? appNames[notice.app] : "RustonOS";
+  return (
+    <article className={"notice tone-" + notice.tone + (compact ? " flat" : "")}>
+      <div className="nHead">
+        <span className="nIcon">{notice.app ? <Icon id={notice.app} /> : <Crab />}</span>
+        <span className="nMeta">
+          <b>{appName}</b>
+          <time>{formatTime(new Date(notice.at), { hour: "2-digit", minute: "2-digit" })}</time>
+        </span>
+        {onClose && (
+          <button
+            type="button"
+            className="nClose"
+            onClick={onClose}
+            aria-label={t("Закрыть")}
+          >
+            <X size={13} />
+          </button>
+        )}
+      </div>
+      <div className="nTitle">{hidden ? t("Новое уведомление") : notice.title}</div>
+      {!hidden && notice.body && <p>{notice.body}</p>}
+      {notice.action && onAction && (
+        <button type="button" className="nAction" onClick={onAction}>
+          {notice.action.label}
+        </button>
+      )}
+      {progress !== undefined && (
+        <span className="nProgress" style={{ animationDuration: `${progress}s` }} />
+      )}
+    </article>
+  );
+}
 
 function initialDocs(t: I18n["t"]): Doc[] {
   return [
@@ -451,10 +522,21 @@ function Shell({
     [panel, panelSet] = useState(""),
     [query, setQuery] = useState(""),
     [now, tick] = useState(new Date()),
-    [alerts, setAlerts] = useState<string[]>(() =>
-      session ? [] : [t("rustonos-alpha · Рабочий стол готов")],
+    [notices, setNotices] = useState<Notice[]>(() =>
+      session
+        ? []
+        : [
+            {
+              id: "boot",
+              app: null,
+              title: t("rustonos-alpha · Рабочий стол готов"),
+              body: "",
+              at: Date.now(),
+              tone: "info",
+            },
+          ],
     ),
-    [toast, setToast] = useState(""),
+    [toasts, setToasts] = useState<Notice[]>([]),
     [tbOpen, setTbOpen] = useState(false),
     [trayOpen, setTrayOpen] = useState(false),
     [privateMode, setPrivateMode] = useState(false),
@@ -463,8 +545,9 @@ function Shell({
     [powerBusy, setPowerBusy] = useState<PowerAction | null>(null),
     [fps, setFps] = useState(0);
   const serial = useRef(1),
-    timer = useRef(0),
-    launchTimer = useRef(0);
+    launchTimer = useRef(0),
+    noticeSeq = useRef(0),
+    toastTimers = useRef<Record<string, number>>({});
   // Set when Welcome finishes through "Open Ruston Settings"; consumed once
   // the exit animation ends and the shell is interactive again.
   const openSettingsAfterSetup = useRef(false);
@@ -485,24 +568,66 @@ function Shell({
 
   const change = useCallback((o: Partial<Options>) => onChangeStored(o), [onChangeStored]);
 
+  const dismissToast = useCallback((id: string) => {
+    setToasts((list) => list.filter((n) => n.id !== id));
+    window.clearTimeout(toastTimers.current[id]);
+    delete toastTimers.current[id];
+  }, []);
+
+  const holdToast = useCallback((id: string) => {
+    window.clearTimeout(toastTimers.current[id]);
+  }, []);
+
+  const resumeToast = useCallback(
+    (id: string) => {
+      window.clearTimeout(toastTimers.current[id]);
+      toastTimers.current[id] = window.setTimeout(
+        () => dismissToast(id),
+        Math.max(1, opt.ui.notifications.toastDuration) * 1000,
+      );
+    },
+    [dismissToast, opt.ui.notifications.toastDuration],
+  );
+
   const notify = useCallback(
-    (s: string) => {
-      setAlerts((a) => [s, ...a]);
+    (s: string, opts: NotifyOptions = {}) => {
       const n = opt.ui.notifications;
+      const notice: Notice = {
+        id: `n${Date.now()}-${noticeSeq.current++}`,
+        app: opts.app ?? null,
+        title: opts.title ?? s,
+        body: opts.title ? s : "",
+        at: Date.now(),
+        tone: opts.tone ?? "info",
+        ...(opts.action ? { action: opts.action } : {}),
+      };
+      setNotices((list) => [notice, ...list].slice(0, 40));
       const dnd =
         n.dnd ||
         (n.dndSchedule && inTimeRange(new Date(), n.dndStart, n.dndEnd)) ||
         (n.fullscreenDnd && !!document.fullscreenElement);
       if (!n.toasts || dnd) return;
-      setToast(s);
-      clearTimeout(timer.current);
-      timer.current = window.setTimeout(
-        () => setToast(""),
+      if (n.sound) playNoticeSound(opt.volume / 100, notice.tone);
+      setToasts((list) => [notice, ...list].slice(0, 3));
+      window.clearTimeout(toastTimers.current[notice.id]);
+      toastTimers.current[notice.id] = window.setTimeout(
+        () => dismissToast(notice.id),
         Math.max(1, n.toastDuration) * 1000,
       );
     },
-    [opt.ui.notifications],
+    [dismissToast, opt.ui.notifications, opt.volume],
   );
+
+  // Chromium only allows audio after a user gesture: unlock on the first one.
+  useEffect(() => {
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    window.addEventListener("keydown", unlock, { once: true });
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, []);
 
   // Announce available package updates once per count (toast + bell + badge).
   const lastUpdateNotice = useRef(-1);
@@ -511,7 +636,11 @@ function Shell({
     const n = updates.info.packages.length;
     if (n > 0 && lastUpdateNotice.current !== n) {
       lastUpdateNotice.current = n;
-      notify(t("Доступны обновления: {n}", { n }));
+      notify(t("Пакетов к обновлению: {n}", { n }), {
+        app: "rustyard",
+        title: t("Обновления системы"),
+        action: { label: t("Открыть"), app: "rustyard", tab: "updates" },
+      });
     }
   }, [updates.source, updates.info.packages.length, notify, t]);
 
@@ -1247,7 +1376,7 @@ function Shell({
                       title={t("Уведомления")}
                     >
                       <Bell size={17} />
-                      {alerts.length > 0 && <em />}
+                      {notices.length > 0 && <em />}
                     </button>
                   )}
                   {tb.showQuick && (
@@ -1753,18 +1882,57 @@ function Shell({
                     </>
                   ) : panel === "bell" ? (
                     <>
-                      <h3>{t("Уведомления")}</h3>
-                      {alerts.length ? (
-                        <>
-                          {alerts.map((a, i) => (
-                            <p key={i}>{a}</p>
-                          ))}
-                          <button onClick={() => setAlerts([])}>
-                            {t("Очистить")}
+                      <div className="bellHead">
+                        <h3>{t("Уведомления")}</h3>
+                        <div className="bellTools">
+                          <button
+                            type="button"
+                            aria-pressed={notif.sound}
+                            title={t("Звук уведомлений")}
+                            onClick={() => {
+                              const next = { ...notif, sound: !notif.sound };
+                              change({ ui: { ...opt.ui, notifications: next } });
+                              if (!notif.sound) playNoticeSound(opt.volume / 100);
+                            }}
+                          >
+                            {notif.sound ? <Volume2 size={15} /> : <VolumeX size={15} />}
                           </button>
-                        </>
+                          <button
+                            type="button"
+                            title={t("Очистить все")}
+                            disabled={!notices.length}
+                            onClick={() => setNotices([])}
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </div>
+                      {notices.length ? (
+                        <div className="noticeHistory">
+                          {notices.map((n) => (
+                            <NoticeCard
+                              key={n.id}
+                              notice={n}
+                              compact
+                              onClose={() =>
+                                setNotices((list) => list.filter((x) => x.id !== n.id))
+                              }
+                              onAction={
+                                n.action
+                                  ? () => {
+                                      if (n.action?.tab) {
+                                        localStorage.setItem("rustyard-tab", n.action.tab);
+                                      }
+                                      open(n.action!.app);
+                                      panelSet("");
+                                    }
+                                  : undefined
+                              }
+                            />
+                          ))}
+                        </div>
                       ) : (
-                        t("Нет уведомлений")
+                        <div className="bellEmpty">{t("Нет уведомлений")}</div>
                       )}
                     </>
                   ) : (
@@ -1793,15 +1961,38 @@ function Shell({
                 </aside>
               </>
             )}
-            {toast && (
+            {toasts.length > 0 && (
               <div
-                className={
-                  `toast glass pos-${notif.position} tanim-${notif.animation}` +
-                  (notif.showPreview ? "" : " private")
-                }
+                className={"noticeStack pos-" + notif.position}
                 style={{ opacity: notif.opacity / 100 }}
+                aria-live="polite"
               >
-                {notif.showPreview ? toast : t("Новое уведомление")}
+                {toasts.map((n) => (
+                  <div
+                    key={n.id}
+                    className={"noticeWrap tanim-" + notif.animation}
+                    onMouseEnter={() => holdToast(n.id)}
+                    onMouseLeave={() => resumeToast(n.id)}
+                  >
+                    <NoticeCard
+                      notice={n}
+                      hidden={!notif.showPreview}
+                      onClose={() => dismissToast(n.id)}
+                      onAction={
+                        n.action
+                          ? () => {
+                              if (n.action?.tab) {
+                                localStorage.setItem("rustyard-tab", n.action.tab);
+                              }
+                              open(n.action!.app);
+                              dismissToast(n.id);
+                            }
+                          : undefined
+                      }
+                      progress={notif.toastDuration}
+                    />
+                  </div>
+                ))}
               </div>
             )}
             {privateMode && (

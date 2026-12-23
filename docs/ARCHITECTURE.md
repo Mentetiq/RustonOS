@@ -82,6 +82,7 @@ Both services bind to `127.0.0.1`, require a loopback `Host`, reject foreign `Or
 - `upstreamCatalog.tsx` - the 73-app list inside Rustyard with install/remove.
 - `system.tsx` - client for `rustonos-sysd` (`useSystemInfo`, `powerAction`).
 - `now.ts` - separate clock context so a per-second tick does not re-render every window.
+- `sound.ts` - Web Audio synthesis: the soft notification chime (no audio assets), unlocked on the first user gesture.
 - `i18n/` - locale registry, provider, dictionaries and `Intl` formatting for 11 languages.
 - `clock/` and `clock-wasm/` - React adapter and the generated Rust/Leptos WebAssembly.
 - `onboarding/` - the Welcome wizard with a live desktop preview.

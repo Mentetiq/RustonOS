@@ -208,6 +208,8 @@
   "Есть ошибки": "Niepowodzenie",
   "Выполняется…": "Trwa…",
   "Список RustonOS · 73": "Lista RustonOS · 73",
+  "Очистить все": "Wyczyść wszystko",
+  "Звук уведомлений": "Dźwięk powiadomień",
 };
 
 export default pl;

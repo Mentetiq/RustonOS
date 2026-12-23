@@ -142,7 +142,8 @@ The catalog lives in [`apps/catalog.json`](apps/catalog.json) and is documented 
 - **45 entries** have an automated install recipe (`apt`, `cargo` or `rustyard`) served by `rustonos-appd`.
 - **Libraries, references and servers** are marked as such and never installed as windows.
 - The Store tab **"RustonOS list · 73"** shows every entry with search, category filters, install status and an install / remove button when the local service is available.
-- The Store tab **"Updates"** lists available Debian package updates, can refresh the package lists or upgrade everything, and shows the job log. The shell checks for updates in the background and announces them with a toast, a bell entry and a badge in quick settings.
+- The Store tab **"Updates"** lists available Debian package updates, can refresh the package lists or upgrade everything, and shows the job log. The shell checks for updates in the background and announces them with a notification, a bell entry and a badge in quick settings.
+- **Notifications** work like Windows toasts in our own style: glass cards in the corner with the app icon, app name, time, title, message, an optional action button and a countdown bar (hover pauses it). Up to three stack at once, the bell keeps the history with per-item dismiss, "clear all" and a notification-sound toggle, and a **soft two-note chime** is synthesised with Web Audio (no audio files) at the current shell volume, respecting do-not-disturb.
 
 ## Architecture
 

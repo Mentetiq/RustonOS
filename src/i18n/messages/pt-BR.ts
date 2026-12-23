@@ -208,6 +208,8 @@
   "Есть ошибки": "Falhou",
   "Выполняется…": "Executando…",
   "Список RustonOS · 73": "Lista RustonOS · 73",
+  "Очистить все": "Limpar tudo",
+  "Звук уведомлений": "Som das notificações",
 };
 
 export default ptBR;
