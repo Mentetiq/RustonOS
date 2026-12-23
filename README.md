@@ -1,136 +1,290 @@
-# RustonOS (alpha) — ядро Linux + веб-прототип оболочки
+<div align="center">
+  <img src="docs/banner.svg" alt="RustonOS - a desktop OS with a Linux kernel and a Rust soul" width="100%" />
+</div>
 
-Репозиторий первой альфы RustonOS. Здесь два слоя:
+<div align="center">
 
-- **`kernel/`** — сборка ядра Linux 6.18.68 LTS для x86_64 под QEMU: минимальная конфигурация, проверочная initramfs и GitHub Actions workflow, который собирает `bzImage` и `initramfs.cpio.gz`. Это этап «только ядро»: без userland, оболочки и дистрибутива.
-- **Корень репозитория** — интерактивный веб-прототип рабочей среды (TypeScript, React, Tailwind CSS, Vite): окна, док, рабочие столы, приложения и интеграция с Rustyard. Приложение Clock при этом написано на Rust и собирается в WebAssembly. Это дизайн-макет и будущая оболочка, а не загрузочная ОС; Rust-композитора, WebKitGTK-хоста, ISO и установщика пока нет.
+![Linux 6.18](https://img.shields.io/badge/Linux-6.18.68%20LTS-FCC624?logo=linux&logoColor=black)
+![Debian 12](https://img.shields.io/badge/Base-Debian%2012%20bookworm-A81D33?logo=debian&logoColor=white)
+![React 19 + TypeScript](https://img.shields.io/badge/UI-React%2019%20%2B%20TypeScript-61DAFB?logo=react&logoColor=black)
+![Rust services](https://img.shields.io/badge/Native%20services-Rust-DEA584?logo=rust&logoColor=white)
+![73 apps](https://img.shields.io/badge/Apps-73%20in%20catalog-ff8a5c)
+![11 languages](https://img.shields.io/badge/Languages-11-7ce0b0)
+![Status alpha](https://img.shields.io/badge/Status-alpha-ffb37a)
+![License MIT](https://img.shields.io/badge/License-MIT-4cc38a)
 
-## Ядро Linux
+**A desktop operating system built on a Linux kernel we compile ourselves and a shell designed for speed.**
 
-Подробности — в [`kernel/README.md`](kernel/README.md).
+[Install](#install) · [Applications](#applications) · [Architecture](#architecture) · [Build from source](#build-from-source) · [Roadmap](#roadmap)
 
-- Версия: Linux 6.18.68 LTS (`kernel/version`), SHA-256 тарбола проверяется при сборке.
-- Конфигурация: `kernel/configs/rustonos-qemu.config` поверх `tinyconfig` — serial-консоль `ttyS0`, initramfs, ELF, proc/sysfs/devtmpfs, ACPI poweroff, PCI + virtio (blk, net, console), ext4, базовая сеть; без модулей и отладочной информации. Localversion: `6.18.68-rustonos`.
-- Initramfs: статический `/init` (`kernel/init/init.c`) монтирует `/proc`, `/sys`, `/dev`, печатает сведения о ядре и выключает машину.
-- Сборка: `bash kernel/build.sh` в Linux/WSL или workflow **Kernel** в GitHub Actions. Артефакты: `bzImage`, `initramfs.cpio.gz`, `config`, `System.map`, `SHA256SUMS`, `BUILD-INFO` (в `kernel/out/`, не коммитятся).
+</div>
 
-## Дистрибутив (alpha)
+---
 
-Первый загрузочный образ RustonOS — `distro/` (подробности в [`distro/README.md`](distro/README.md)):
+> [!WARNING]
+> **RustonOS is an early alpha.** There is no disk installer and no UEFI boot yet, the image targets virtual machines (QEMU and VirtualBox), and data on the disk is not encrypted. Expect rough edges and breaking changes.
 
-- собирается workflow **Distro** в GitHub Actions (артефакт `rustonos-distro`: `rustonos-alpha.qcow2` для QEMU, `rustonos-alpha.vdi` для VirtualBox, `SHA256SUMS`, `BUILD-INFO`);
-- внутри: наше ядро `6.18.68-rustonos` (virtio-blk/net, AHCI/SATA, vmwgfx, боховский DRM, USB HID), Debian 12 bookworm (minbase), systemd, Xorg (fbdev), openbox и Chromium в kiosk-режиме с собранной веб-оболочкой `/opt/rustonos`;
-- **`rustonos-sysd`** — нативный демон на Rust (`crates/sysd`, без внешних зависимостей, ~280 КБ): `GET /api/system` отдаёт нагрузку CPU, память, uptime, процессы из `/proc`, `POST /api/power` принимает только `reboot`/`poweroff`/`lock` (loopback `127.0.0.1:8082`, проверка Host/Origin, CORS только для локальной оболочки). Сервис `rustonos-sysd.service`;
-- **`rustonos-appd`** — установщик приложений из вшитого каталога 73 позиций на `127.0.0.1:8081` (с CORS для `http://127.0.0.1:8080`, чтобы кнопки «Установить» работали из kiosk-браузера);
-- автологин `ruston` на tty1 → `startx` → Chromium открывает `http://127.0.0.1:8080/` на весь экран: обои, верхняя панель, док, Rustic AI и остальные приложения;
-- запуск в QEMU: `qemu-system-x86_64 -m 3072 -smp 2 -vga std -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio -netdev user,id=n0 -device virtio-net-pci,netdev=n0`;
-- запуск в VirtualBox: `distro\run-vbox.cmd` (или `.\distro\run-vbox.ps1`) — VM с SATA/AHCI, VMSVGA и VDI-диском; root в GRUB ищется по `root=PARTUUID=…` (без initramfs ядро понимает именно PARTUUID, а не UUID ФС), поэтому образ работает и на virtio, и на SATA.
+## What is RustonOS?
 
-Ограничения alpha: только BIOS/MBR; драйверы реального ПК (NVMe, Wi-Fi, GPU NVIDIA) не включены; установщика на диск и UEFI пока нет.
+RustonOS is a small desktop OS assembled from three layers that belong together:
 
-## Запуск веб-прототипа
+- **A custom Linux kernel** (`kernel/`) - Linux 6.18.68 LTS for x86_64, configured from `tinyconfig` plus a hand-picked set of options: virtio, SATA/AHCI, VMSVGA, bochs DRM, USB HID, ext4, systemd-required primitives. No modules, no debug info, localversion `-rustonos`.
+- **A bootable disk image** (`distro/`) - Debian 12 bookworm minbase, systemd, Xorg (fbdev), openbox and Chromium in kiosk mode, booted by GRUB (BIOS/MBR) on our kernel. Published as `rustonos-alpha.qcow2` (QEMU) and `rustonos-alpha.vdi` (VirtualBox).
+- **The RustonOS shell** (`src/`) - a React 19 + TypeScript desktop (windows, dock, launcher, quick settings, lock screen) that runs inside the kiosk browser, with 11 UI languages and a real app catalog of 73 GitHub projects.
 
-Нужны Node.js 22.12+ и npm. Из корня распакованного проекта выполните `npm ci`, затем `npm run dev`. Откройте адрес из консоли. Для проверки типов — `npx tsc --noEmit`. Для релизной сборки — `npm run build`, для просмотра — `npm run preview`. Раздавайте всю папку dist по HTTP, включая обои и папку `apps/` с логотипами; WASM-модуль Clock в релизной сборке уже встроен в `dist/index.html` и отдельных файлов не требует.
+Around that shell run two local services: **`rustonos-sysd`**, a dependency-free Rust daemon that reads `/proc` and performs allowlisted power actions, and **`rustonos-appd`**, a loopback-only installer API over the embedded app catalog.
 
-Для пересборки только Clock на Rust нужны `rustup` с целью `wasm32-unknown-unknown` и `wasm-pack` в `PATH`; затем `npm run build:clock` (релиз + `wasm-opt`, около 1,5 МБ WASM вместе со встроенной базой часовых поясов IANA). Если `wasm-opt` недоступен, `npm run build:clock -- --no-opt` соберёт без оптимизации. Обычные `npm run build` и CI дистрибутива Rust не требуют: сгенерированные `src/clock-wasm/` уже лежат в репозитории.
+Everything third-party keeps its upstream name, logo and license. Only RustonOS system components carry our own names: **Settings**, **rustyfiles**, **Rustyard**, **Welcome**, **Qwark**, **Clock**, **Theta**, **RustonTun**.
 
-## Первый запуск (Welcome) и языки
+## Screenshots
 
-При первом открытии RustonOS показывает полноэкранный мастер настройки: **язык → приложения → тема → готово**. Он живёт в `src/onboarding/` и применяет выбор черновиком ко всей оболочке, но записывает его в `localStorage` только после кнопки «Войти в RustonOS». Живое превью справа — миниатюра настоящего рабочего стола: те же обои, таскбар с крабом, треем и часами, ярлыки, док с кнопкой запуска и окно Rustic AI (если приложение выбрано), в том же порядке и с теми же цветами, что и в оболочке.
+| Desktop | Launcher |
+|---|---|
+| ![RustonOS desktop](distro/screenshot-desktop.png) | ![RustonOS launcher](distro/screenshot-launcher.png) |
 
-- **Языки (11):** стандартный язык первого запуска — **English** (не зависит от языка браузера); далее English, Русский, Deutsch, Français, Español, Português (Brasil), Polski, Türkçe, 简体中文, 日本語 и العربية (RTL). Каталог языков — `src/i18n/locales.ts`, словари — `src/i18n/messages/`.
-- **Приложения:** только реальные приложения из [`apps/catalog.json`](apps/catalog.json) (54 выбираемых позиции: приложения, набор ArtCraft и собственные проекты с GitHub) — со своими логотипами из `public/settings/assets/logos/` и без переименования upstream. «Минимум» = ядро + Firefox + WezTerm, «Комфорт» (13, по умолчанию) добавляет Qwark, RSCode, Prism, Clock, Skykeep, kalker, rusty-painter и apexshot, «Всё» = весь каталог. **Ядро `Settings`, `rustyfiles` и `Rustyard` (Store) всегда установлено и не отключается.** Прежние выдуманные Rustic-приложения (Files/Browser/Terminal/AI/Code/Notes/…) из каталога и дока убраны; ярлыки «Домашняя / Документы / Корзина» с рабочего стола удалены. Для нативных приложений без веб-сборки открывается карточка с логотипом, лицензией, ссылкой на GitHub и командой установки; кнопка «Запустить» в образе вызывает `rustonos-appd /api/launch` (фиксированный белый список бинарников), а вне образа показывает подсказку. Выбор хранится в `rustic-options.installed`.
-- **Тема:** тёмная или светлая, применяется сразу и переключает панель, док, окна и превью; обои остаются прежними, как в оболочке.
-- **Связь с Ruston Settings:** над встроенной WASM-панелью Settings находится нативная полоса RustonOS с выбором языка, счётчиком и иконками набора приложений и кнопками «Изменить набор» (открывает Welcome сразу на шаге приложений) и «Пройти приветствие заново» (с первого шага). Общий `rustic-options` и `localStorage['ruston-settings']` синхронизируются в обе стороны: смена языка в нативном селекторе применяется к оболочке, Welcome и iframe Settings; выбор в самом iframe возвращается в оболочку. В конце Welcome кнопка «Открыть Ruston Settings» завершает настройку и сразу открывает Settings. Повторный запуск можно отменить (Esc) — тогда черновик не сохраняется. Для разработки: `/?welcome=1`.
-- **Хранение:** `rustic-options` содержит `locale`, `installed`, `light`, `onboarded`, `hue`, `motion`, `size`, `volume`, `brightness`. Старые сохранения нормализуются в `src/settings.ts`.
-- **Локализация:** оболочка, мастер, каталог приложений и все встроенные приложения переведены на все 11 языков (595 строк на локаль). Приветствие, оболочка и часто используемые экраны переведены вручную; длинный хвост подписей внутри приложений — машинный перевод с защитой брендов и плейсхолдеров, перед публичным релизом желательна вычитка носителями. Строгая проверка полноты и плейсхолдеров — `npm run check:i18n -- --strict`.
-- **RTL:** арабский переключает `dir="rtl"` у `<html>`; мастер, оболочка и основные окна используют логические CSS-свойства. В дистрибутив добавлены шрифты `fonts-noto-core` и `fonts-noto-cjk` для арабского, китайского и японского.
+| First boot (Welcome) | The 73-app logo sheet |
+|---|---|
+| ![Welcome](distro/screenshot-alpha.png) | ![App logos](distro/logos-sheet.png) |
 
-## Приложения
+## Highlights
 
-Полный каталог с выбранными основами, лицензиями и статусами — в [`APPS.md`](APPS.md).
+| | |
+|---|---|
+| **Kernel first** | We build and boot our own `6.18.68-rustonos` kernel; the distro runs on it, not on a stock Debian kernel. |
+| **One catalog, no bloat** | 73 apps from GitHub are catalogued; nothing third-party is preinstalled. You pick in Welcome or Rustyard. |
+| **Locked core** | Settings, rustyfiles and Rustyard are always installed and cannot be disabled or removed. |
+| **Upstream identity** | Every GitHub app keeps its own name and logo; the catalog records the exact URL and license. |
+| **Rust where it matters** | The system daemon, the Clock app and Settings are Rust (native or WebAssembly); the shell is fast React with memoized contexts. |
+| **Multi-language** | 11 locales: English, Russian, German, French, Spanish, Portuguese (Brazil), Polish, Turkish, Chinese (Simplified), Japanese and Arabic (RTL). |
+| **Honest security** | Loopback-only APIs with Host/Origin checks, an allowlist instead of a command string, locked root and no default passwords. |
 
-### Встроенный каталог и установщик (73 позиции)
+## Install
 
-Машинный каталог всех ссылок из обсуждения лежит в [`apps/catalog.json`](apps/catalog.json): 73 записи с номером, upstream-ссылкой, лицензией, слотом/альтернативами и безопасным рецептом установки (`apt`, `cargo`, `rustyard`). В образе он копируется в `/opt/rustonos/catalog.json` и доступен из трёх мест:
+### Option A - QEMU (recommended)
 
-- **Rustic Store → «Список RustonOS · 73»** (`src/upstreamCatalog.tsx`) — поиск по названию, задаче и ссылке, фильтр по категориям, статус установки, кнопка «Установить» / «Удалить» или команда для ручной установки.
-- **Сервис `rustonos-appd.service`** (`distro/rootfs-overlay/opt/rustonos/appd.py`) — только `127.0.0.1:8081`, без произвольных команд: выполняются только рецепты из белого списка каталога; установка идёт в фоновой задаче с журналом (`GET /api/jobs/<id>`).
-- **CLI `rustonos-apps`** внутри образа: `list [query]`, `show <id|n>`, `status`, `install <id...>`, `remove <id...>`.
+Download `rustonos-alpha.qcow2` from the latest **Distro** artifact in GitHub Actions, then:
 
-Ничего стороннего в образ не предустанавливается: выбор делается в Welcome / Store. Приложения с GitHub сохраняют свои имена; библиотеки (`crossterm`, `tracing`, `tokimo`, `lsblk-rs` и др.), референсы и серверы помечены отдельным `kind` и не ставятся как окна.
+```bash
+qemu-system-x86_64 \
+  -m 3072 -smp 2 -vga std \
+  -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio \
+  -netdev user,id=n0 -device virtio-net-pci,netdev=n0
+```
 
-- **Ядро (всегда установлено, нельзя отключить/удалить):** `Settings` (Ruston-Settings, WASM), `rustyfiles` (проводник), `Rustyard` (Store × Rustyard).
-- **Встроенные веб-версии приложений из каталога:** `rustyfiles`, `Argus`, `Prism`, `Clock` (Rust/Leptos WASM: часы, таймер, секундомер, будильники, 34 города/26 стран, 11 языков), `Qwark` (ассистент), `Settings`, `Rustyard`.
-- **Остальные приложения каталога** (Firefox, WezTerm, Zed, RSCode, Lapce, Ruffle, music-cli, rusty-painter, Pixelorama, clipcat, apexshot, Skykeep, kalker, blue-recorder, ArtCraft/FontCraft/…, Typst, Clash Verge Rev, RustDesk, Odilia, Ferrokey, rustdesk и др.) — настоящие нативные приложения с GitHub: в оболочке у них родные логотипы и карточка приложения, в образе их ставит Rustyard/`rustonos-appd` и запускает `/api/launch` (фиксированный белый список: firefox-esr, wezterm, zed, lapce, ruffle, rusty-painter, pixelorama, skykeep, kalker, blue-recorder, apexshot, rusnapshot, rustdesk, odilia, ferrokey, clash-verge, yoinks).
-- **Clock** — приложение на Rust (Leptos → WebAssembly) с аналоговым циферблатом, таймером, секундомером и будильниками; движок работает в фоне при закрытом окне, состояние переживает перезагрузку (`rustonos.clock.v1`), настройки часового пояса — `rustonos.clock.settings.v1`. Интерфейс переведён на все 11 языков; язык следует за локалью оболочки. Кнопка с шестерёнкой открывает настройки времени (системный пояс или 34 города в 26 странах, летнее время через `chrono-tz`).
+On Windows use the bundled launcher - it finds QEMU in `%LOCALAPPDATA%\tools\qemu`, tries WHPX and falls back to TCG automatically:
 
-## Rustyard
+```powershell
+.\distro\run-vm.cmd
+# or: .\distro\run-vm.ps1 -Tcg -MemoryMB 4096 -Cpus 4
+```
 
-RustonOS интегрирован с [Rustyard](https://rustyard.store) — открытым магазином и пакетным менеджером приложений на Rust ([rustyardorg/rustyard](https://github.com/rustyardorg/rustyard), MIT).
+Boot to the desktop takes ~2.5-4 minutes under TCG software emulation, seconds with hardware acceleration.
 
-- **Rustic Store × Rustyard** — витрина настоящего каталога Rustyard. Поиск, категории и фильтр по системе работают через открытый API `https://api.rustyard.store/v1/search` (без ключа, CORS открыт, лимит 60 запросов в минуту). Карточка приложения показывает версию, звёзды GitHub, процент Rust, платформы, список того, что оно заменяет, команду `rustyard install <id>`, файлы релиза с размером и SHA-256 и результаты проверок запуска. Кнопка «Установить» в веб-прототипе только добавляет приложение в «Мои приложения»; настоящую установку на компьютере выполняет Rustyard этой командой.
-- **Стартовая страница Rustic Browser** — локальная витрина rustyard.store: поиск Rust-альтернатив («vscode», «idm», «task manager»…), переход на страницы приложений rustyard.store и карточки встроенных приложений. Настоящий сайт открывается в новой вкладке или в iframe по прямой ссылке.
-- **Офлайн-фолбэк.** Если API Rustyard не отвечает (он иногда отвечает медленно), клиент делает несколько попыток с коротким таймаутом, затем использует кэш в localStorage и встроенный снимок каталога `src/rustyardFallback.ts` (три встроенных приложения и 24 популярных). Интерфейс помечает такой режим как «офлайн-каталог».
-- **Встроенные веб-версии приложений из Rustyard** (не официальные сборки, а самостоятельные веб-реализации в стиле этих программ; нативные версии ставит Rustyard):
-  - **Argus** ([Ray-lea/Argus](https://github.com/Ray-lea/Argus)) — диспетчер задач: список открытых окон RustonOS с завершением процессов и вкладка «Производительность» с живыми метриками браузерного окружения (FPS по requestAnimationFrame, JS heap, хранилище, среда).
-  - **Prism** ([FortoGraphy/prism-download-manager](https://github.com/FortoGraphy/prism-download-manager)) — менеджер загрузок: потоковая загрузка по ссылке с прогрессом, скоростью и ETA, пауза и продолжение (включая HTTP Range), отмена, повтор, фильтры и история. При ошибке сети или CORS появляется ссылка «Открыть напрямую». Для проверки есть кнопки «README Rustyard» и «RustonOS.zip».
-  - **rustyfiles** ([gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles)) — файловый менеджер: реальные папки через File System Access API (список, переходы, предпросмотр текста и изображений, создание папок, скачивание, удаление, фильтр и сортировка) и виртуальные документы RustonOS как запасной режим.
+### Option B - VirtualBox
 
-## Управление
+Download `rustonos-alpha.vdi` from the same artifact, then:
 
-- **Док внизу** показывает все установленные приложения (без лимита в 8 иконок): кнопка-лаунчер слева, закреплённые Файлы/Браузер/Store/Часы, остальные по порядку, Settings отдельной группой. У запущенных приложений — точка, у активного — акцентная полоска. Наведение поднимает иконку с масштабированием (настраивается в Settings → Док), соседние иконки слегка приподнимаются, запуск даёт bounce-анимацию. Правый клик по иконке закрывает окно приложения. Всплывающая подсказка показывает имя и состояние («Открыто» / «Свернуто»). На узких экранах док прокручивается по горизонтали.
-- **Лаунчер** (кнопка-сетка в доке или краб в верхней панели): поиск по приложениям и документам, группы «Система», «Работа и учёба», «Творчество и медиа», «Rustyard», счётчик установленных приложений.
-- **Сверху справа**: поиск (Ctrl+K), трей, быстрые настройки (яркость, громкость, тема, ночной свет, «Не беспокоить», блокировка, переключатель рабочих столов, статус `rustonos-sysd`) и отдельная кнопка «Питание» — заблокировать, перезагрузить, выключить. В образе команды выполняет `rustonos-sysd`, в браузере показывается подсказка.
-- **Экран блокировки**: крупные часы, дата, пользователь; разблокировка кликом, Enter, пробелом или Esc. `Alt+Tab` переключает окна текущего рабочего стола, `Ctrl+K` — поиск, `Super+Space` / `Alt+Space` / `Ctrl+Space` — ассистент (если сочетание не перехвачено системой).
-- Двойной щелчок по заголовку разворачивает окно. Значок активного приложения в доке сворачивает и восстанавливает его. Три рабочих стола выбираются в верхней строке. Повторный запуск приложения переносит существующее окно на текущий стол.
-- **Производительность:** тик часов вынесен в отдельный `NowContext` (`src/now.ts`), поэтому раз в секунду перерисовываются только часы и календарь, а не все окна; контекст `System` мемоизирован, тяжёлые окна не перерисовываются при перетаскивании других окон. Rust Clock собран WASM, `rustonos-sysd` читает `/proc` без аллокаций на запрос.
-- Контекстное меню рабочего стола: полный экран, настройки и ZIP. Архив не содержит сам себя. Для обновления ссылки на скачивание соберите архив из корня до запуска сборки (без артефактов `kernel/out`, `kernel/.work`, `distro/out`, `distro/.work`): `zip -r public/RustonOS.zip .gitattributes .gitignore README.md APPS.md index.html package*.json tsconfig.json vite.config.ts Cargo.toml Cargo.lock crates scripts src public/sunset.jpg public/apps public/settings kernel/README.md kernel/build.sh kernel/version kernel/configs kernel/init distro/README.md distro/build.sh distro/rootfs-overlay distro/screenshot-alpha.png distro/run-vm.ps1 distro/run-vm.cmd distro/run-vbox.ps1 distro/run-vbox.cmd .github`.
-- Команды ассистента: «открой терминал», «найди main», «проверь систему», «светлая тема». Голосовой ввод зависит от браузера, может использовать сетевую службу и требует разрешения.
-- Для диалога запустите локальную Ollama с загруженной моделью. Укажите точное имя модели в Ruston Settings. Браузеру нужен доступ к http://localhost:11434/api/chat с адреса веб-приложения. В этом режиме при запросе к модели отправляется текущая история переписки. При отключении модели очистите поле. Модель не исполняет команды и не получает доступ к файлам.
+```powershell
+.\distro\run-vbox.cmd
+# or: .\distro\run-vbox.ps1 -MemoryMB 4096 -Cpus 4 -Recreate
+```
 
-## Границы версии
+The script creates a VM named `RustonOS-alpha` (BIOS, VMSVGA, SATA/AHCI, NAT) and starts it. Manually:
 
-Clock работает, пока открыта страница RustonOS: будильник не разбудит при полностью закрытом браузере или выключенном компьютере, а после долгого простоя страницы отметит пропущенный сигнал вместо позднего звонка (в пределах двух минут после срабатывания звонок ещё прозвучит). Секундомер после перезагрузки начинается заново; таймер и будильники восстанавливаются. Будильники интерпретируют время в выбранном часовом поясе (по умолчанию — системном); при смене пояса ближайшие срабатывания пересчитываются сразу, а уже идущий таймер продолжает отсчёт по абсолютному времени. Для звука после перезагрузки браузер может попросить нажать «Включить звук» на экране звонка. Виртуальные документы, настройки, закладки, история Clipboard и URL вкладок хранятся в localStorage этого браузера. Заметки сохраняйте вручную перед закрытием окна. Для экспорта используйте «Скачать» в редакторе. Rustic Vault шифрует записи мастер-паролем, но остаётся демонстрационным хранилищем в браузере, а не полноценным менеджером паролей: мастер-пароль не сохраняется, а восстановить забытый пароль невозможно. Терминал исполняет только встроенные команды (help), монитор показывает окна веб-приложения, а в образе с `rustonos-sysd` — ещё и реальные нагрузку CPU, память, uptime и число процессов; кнопки питания в браузере вне образа являются демонстрацией и показывают подсказку. Браузер основан на iframe: сайты могут запрещать встраивание, используйте кнопку открытия во внешней вкладке. Rustic Store и стартовая страница Rustic Browser обращаются к внешним адресам api.rustyard.store и rustyard.store (и загружают аватары GitHub для карточек приложений); без сети они работают по кэшу и встроенному офлайн-снимку. Rustic Store не устанавливает системные пакеты: настоящая установка выполняется командой `rustyard install <id>` в RustOS. Prism скачивает файлы силами браузера, поэтому сайты без CORS доступны только по ссылке «Открыть напрямую». rustyfiles работает с реальными папками только в Chromium-браузерах на localhost/HTTPS после явного выбора папки. Переключатели, яркость и громкость действуют в пределах прототипа. Archive, Media и Paint работают только с файлами, которые вы им явно передали, а Screenshot и Clipboard требуют разрешения браузера и доступны на localhost или по HTTPS.
+```bash
+VBoxManage createvm --name RustonOS-alpha --ostype Debian_64 --register
+VBoxManage modifyvm RustonOS-alpha --memory 2048 --cpus 2 --vram 64 \
+  --graphicscontroller vmsvga --boot1 disk --nic1 nat
+VBoxManage storagectl RustonOS-alpha --name SATA --add sata --controller IntelAhci --portcount 1 --bootable on
+VBoxManage storageattach RustonOS-alpha --storagectl SATA --port 0 --device 0 --type hdd --medium distro/out/rustonos-alpha.vdi
+VBoxManage startvm RustonOS-alpha --type gui
+```
 
-## Структура
+### Option C - run the shell in a browser
 
-- src/App.tsx — оболочка, управление окнами, рабочие столы, состояние, поиск и уведомления.
-- src/shell.css — новый док, лаунчер, быстрые настройки, панель питания, экран блокировки и панель системного монитора.
-- src/now.ts — отдельный контекст часов для календаря (меньше перерисовок).
-- src/system.tsx — клиент `rustonos-sysd`: `/api/system`, `/api/power` и хук `useSystemInfo`.
-- crates/sysd/ — нативный Rust-демон системы (метрики `/proc`, безопасные `reboot`/`poweroff`/`lock`, без внешних зависимостей; `cargo test -p rustonos-sysd`).
-- distro/rootfs-overlay/etc/systemd/system/rustonos-sysd.service — systemd-юнит демона (loopback `127.0.0.1:8082`, hardening).
-- distro/run-vbox.ps1, distro/run-vbox.cmd — запуск/создание VM в VirtualBox (VDI, SATA/AHCI, VMSVGA).
-- src/apps.tsx — приложения (включая Media, Paint, Clipboard, Vault, Archive и Screenshot), голосовой ввод, маршрутизация команд и адаптер Ollama.
-- src/clip.ts — история буфера обмена для Clipboard.
-- src/rustyard.ts — клиент открытого API Rustyard, типы, кэш и офлайн-фолбэк.
-- src/rustyardFallback.ts — офлайн-снимок каталога Rustyard (Argus, Prism, rustyfiles и популярные приложения).
-- src/store.tsx — Rustic Store × Rustyard.
-- src/rustyardHome.tsx — стартовая страница Rustic Browser.
-- src/prism.tsx, src/argus.tsx, src/rustyfiles.tsx — встроенные веб-версии приложений из Rustyard.
-- src/utils/browser.ts — скачивание файлов, копирование в буфер и форматирование размера.
-- src/icons.tsx — иконки и реестр приложений.
-- src/index.css — темы и адаптивные стили.
-- src/onboarding/Welcome.tsx и src/onboarding/welcome.css — мастер первого запуска, живое превью и анимации.
-- src/i18n/ — 11 языков, провайдер, `Intl`-форматирование; src/i18n/messages/ — словари (ru — исходные строки и триггеры команд, en — полный fallback, остальные — ручное ядро `*-apps.ts` + машинно-переведённый хвост).
-- src/appCatalog.ts — каталог приложений, пресеты и категории для мастера и настроек.
-- src/settings.ts — схема `rustic-options` и нормализация сохранённых настроек.
-- scripts/check-i18n.mjs — проверка словарей (`npm run check:i18n`).
-- Cargo.toml, Cargo.lock, crates/clock-core/ — чистое ядро Clock на Rust без браузера (таймер, секундомер, будильники, часовые пояса и летнее время, тесты `cargo test -p rustonos-clock-core`).
-- crates/clock-app/ — UI Clock на Leptos и браузерный рантайм (планировщик, localStorage, Web Audio, фокус, i18n на 11 языков в `src/i18n.rs`, `timezone.rs` — IANA-пояса через `chrono-tz`, список городов/стран и поиск, `ui/time_settings.rs` — диалог настроек времени); `style.css` лежит рядом и импортируется адаптером.
-- src/clock/ClockApp.tsx и src/clock/runtime.ts — тонкий React-адаптер: контейнер, загрузка WASM, локаль, событие `rustonos:clock-attention` и закрытие окна.
-- src/clock-wasm/ — сгенерированные wasm-bindgen `clock.js`, `clock.d.ts` и `clock_bg.wasm` (пересобираются `npm run build:clock`).
-- scripts/build-clock.mjs — сборка Rust Clock в WebAssembly (`npm run build:clock`).
-- public/sunset.jpg — обои.
-- public/apps/ — логотипы Rustyard, Argus, Prism и rustyfiles.
+```bash
+npm ci
+npm run dev
+```
 
-## Третьи стороны
+Open the URL Vite prints. This is the full desktop shell; native services are simulated and power actions show a hint instead of acting.
 
-- Rustyard — MIT, [rustyardorg/rustyard](https://github.com/rustyardorg/rustyard); логотип из `crates/rustyard/assets/logo-256.png`. Данные каталога принадлежат Rustyard и обновляются через его открытый API.
-- Argus — AGPL-3.0, [Ray-lea/Argus](https://github.com/Ray-lea/Argus); логотип из `resources/icons/logo-48.svg`.
-- Prism — MIT, [FortoGraphy/prism-download-manager](https://github.com/FortoGraphy/prism-download-manager); иконка из `assets/brand/png/app-icon-256.png`.
-- rustyfiles — MIT, [gelenmedya/rustyfiles](https://github.com/gelenmedya/rustyfiles); иконка из `crates/rf-app/assets/rustyfiles.png`.
-- Clock использует Leptos (MIT), wasm-bindgen, js-sys, web-sys (MIT/Apache-2.0), serde и serde_json (MIT/Apache-2.0), chrono и chrono-tz (MIT/Apache-2.0) с базой часовых поясов IANA.
+### First boot
 
-Названия и логотипы принадлежат их авторам. Веб-версии Argus, Prism и rustyfiles в RustonOS — независимые реализации для браузера, а не официальные сборки этих приложений.
+1. GRUB starts RustonOS automatically (BIOS/MBR).
+2. The `ruston` user is logged in on `tty1` and Chromium opens the shell full-screen.
+3. The **Welcome** wizard asks for language, apps and theme. Settings, Rustyfiles and Rustyard are locked to always install.
+4. Nothing is written to the disk until you press **Enter RustonOS**.
+
+There is no shipped password: the desktop user gets a random one per build (`RUSTONOS_RUSTON_PASSWORD` overrides it) and `root` is locked. Serial console login is available for debugging with that password.
+
+## Applications
+
+The catalog lives in [`apps/catalog.json`](apps/catalog.json) and is documented in [`APPS.md`](APPS.md). All 73 entries keep their exact upstream URL.
+
+| Kind | Count | Examples |
+|---|---|---|
+| Desktop apps | 30 | Firefox, WezTerm, Zed, RSCode, Lapce, Ruffle, Pixelorama, Skykeep, kalker, clipcat, apexshot, Prism, Typst, RustDesk |
+| ArtCraft suite | 17 | PhotoCraft, VectorCraft, FilmCraft, WordCraft, GridCraft, DeckCraft, CADCraft, SoundCraft, FigCraft, ... |
+| Our projects | 7 | Qwark, Theta, RustonTun, Settings, Clock, Rustyard, Welcome |
+| Libraries / engines | 9 | crossterm, tokimo archiver, lsblk-rs, blkid, tracing, tracing-logfmt, self_update, update-informer, systemd-boot-conf |
+| References only | 7 | Argus, libmic-rs, File Converter, atomic-rollback, Codex, opencode-rune, rustunnel |
+| System layers & servers | 3 | PowerShell, Nix, Vaultwarden |
+
+- **54 apps** are selectable in the shell (apps, ArtCraft tools and our own projects).
+- **45 entries** have an automated install recipe (`apt`, `cargo` or `rustyard`) served by `rustonos-appd`.
+- **Libraries, references and servers** are marked as such and never installed as windows.
+- The Store tab **"RustonOS list · 73"** shows every entry with search, category filters, install status and an install / remove button when the local service is available.
+
+## Architecture
+
+```mermaid
+flowchart TB
+  subgraph K["Kernel - Linux 6.18.68-rustonos"]
+    KERNEL["tinyconfig + virtio-blk/net<br/>SATA/AHCI, VMSVGA, bochs DRM<br/>USB HID, ext4, namespaces, seccomp"]
+  end
+  subgraph U["Userspace - Debian 12 bookworm"]
+    INIT["systemd"]
+    XORG["Xorg (fbdev) + openbox"]
+    CHROME["Chromium kiosk"]
+    WEB["rustonos-web<br/>static server :8080"]
+    APPD["rustonos-appd<br/>catalog + installer :8081"]
+    SYSD["rustonos-sysd<br/>Rust metrics + power :8082"]
+  end
+  subgraph S["RustonOS shell - React 19 + TypeScript"]
+    DESK["Desktop, dock, launcher, windows"]
+    CAT["73-app catalog UI"]
+    CLOCK["Clock - Rust / Leptos WASM"]
+    SET["Settings - Ruston-Settings WASM"]
+  end
+  KERNEL --> INIT
+  INIT --> XORG --> CHROME
+  WEB --> CHROME
+  CHROME --> DESK
+  DESK --> CAT --> APPD
+  DESK --> SYSD
+  DESK --> CLOCK
+  DESK --> SET
+```
+
+More detail - boot flow, services, the catalog pipeline, the security model and performance decisions - is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+
+### The Rust layer
+
+| Component | Where | What it does |
+|---|---|---|
+| `rustonos-sysd` | `crates/sysd` | Dependency-free native daemon. Parses `/proc` (CPU, memory, load, processes, uptime) and exposes `GET /api/system`; `POST /api/power` accepts only `reboot`, `poweroff` or `lock`. |
+| `rustonos-clock-core` | `crates/clock-core` | Pure Rust Clock engine: timer, stopwatch, alarms, time zones and DST, unit tested. |
+| `rustonos-clock-app` | `crates/clock-app` | Leptos UI for Clock, compiled to WebAssembly, plus its runtime (scheduler, localStorage, Web Audio, 11 languages). |
+| `rustonos-appd` | `distro/rootfs-overlay/opt/rustonos/appd.py` | Small stdlib Python service that validates catalog recipes and runs `apt`, `cargo` or `rustyard` jobs with a log. |
+
+## Performance
+
+RustonOS aims to be one of the fastest small desktops, and speed is treated as an engineering constraint, not a slogan:
+
+- **A minimal kernel**: built from `tinyconfig` with only what the system needs - no modules, no debug info, no unused drivers.
+- **A tiny native daemon**: `rustonos-sysd` has zero external crates and reads metrics straight from `/proc`.
+- **A lean shell**: the clock tick lives in its own React context (`src/now.ts`), so a once-a-second update re-renders only the clock and calendar; the system context is memoized; heavy app windows do not re-render when other windows move.
+- **Single-file web build**: Vite inlines the shell into one `index.html`, served from localhost.
+- **No preinstalled bloat**: the image ships the system, not 73 apps.
+
+## Security
+
+- `rustonos-appd` and `rustonos-sysd` bind to `127.0.0.1` only, validate the `Host` header and allow CORS solely for the local shell origins.
+- Install and launch requests carry an **app id**, never a command. `appd` maps ids to allowlisted recipes and binaries; `sysd` maps power requests to three fixed actions.
+- No default passwords: `root` is locked, `ruston` gets a random per-build password.
+- Chromium runs with its sandbox enabled (the kernel is built with `CONFIG_USER_NS=y`).
+- Known limits: no disk encryption, no signed updates, no UEFI secure boot yet.
+
+See [`SECURITY.md`](SECURITY.md) for reporting a vulnerability.
+
+## Build from source
+
+Requirements:
+
+| Tool | Needed for |
+|---|---|
+| Linux, root, loop devices | building the disk image (or use GitHub Actions) |
+| `mmdebstrap`, `debootstrap` deps, `grub-pc-bin`, `qemu-utils` | distro image |
+| Node.js 22.12+ | the shell and docs |
+| Rust stable + `wasm32-unknown-unknown` + `wasm-pack` | rebuilding Clock (optional - generated WASM is committed) |
+| QEMU | running the image |
+
+```bash
+# 1. Kernel (Linux host or WSL): -> kernel/out/bzImage
+bash kernel/build.sh
+
+# 2. Shell -> dist/
+npm ci
+npm run build
+
+# 3. Disk image (root): -> distro/out/rustonos-alpha.{qcow2,vdi}
+sudo -E bash distro/build.sh
+```
+
+The GitHub Actions workflows do the same: **Kernel** builds the kernel, **Distro** downloads the latest kernel artifact and builds both disk images. Detailed instructions live in [`docs/BUILDING.md`](docs/BUILDING.md), [`kernel/README.md`](kernel/README.md) and [`distro/README.md`](distro/README.md).
+
+## Repository layout
+
+```text
+RustonOS/
+├─ kernel/            Linux 6.18.68 build: config, initramfs, workflow
+├─ distro/            Debian-based disk image, rootfs overlay, VM launchers
+├─ crates/
+│  ├─ clock-core/     pure Rust Clock engine (+ tests)
+│  ├─ clock-app/      Leptos UI, compiled to WebAssembly
+│  └─ sysd/           native Rust system daemon (metrics + power)
+├─ apps/
+│  └─ catalog.json    single source of truth: 73 apps, URLs, licenses, recipes
+├─ src/               the RustonOS shell (React + TypeScript, 11 locales)
+├─ public/            wallpapers, app logos, embedded Settings build
+├─ docs/              banners, architecture and build docs
+├─ scripts/           i18n check, Clock WASM build
+└─ .github/workflows/ kernel.yml, distro.yml
+```
+
+## CI
+
+| Workflow | Trigger | Output |
+|---|---|---|
+| **Kernel** | push touching `kernel/`, or manual | `rustonos-kernel`: `bzImage`, initramfs, config, System.map, checksums |
+| **Distro** | manual | `rustonos-distro`: `rustonos-alpha.qcow2`, `rustonos-alpha.vdi`, `SHA256SUMS`, `BUILD-INFO` |
+
+Both run on `ubuntu-24.04`. The Distro workflow picks the latest successful Kernel artifact, which is why a kernel change is released by running Distro afterwards.
+
+## Roadmap
+
+- [x] Custom kernel with a bootable initramfs
+- [x] Bootable Debian-based alpha image with the RustonOS shell
+- [x] 73-app catalog with a local installer service
+- [x] Native Rust system daemon
+- [x] VirtualBox image support (SATA/AHCI, VMSVGA, VDI)
+- [ ] Disk installer and UEFI boot
+- [ ] Rust compositor and WebKitGTK shell host (replace Xorg + Chromium kiosk)
+- [ ] Real package installation from Rustyard inside the image
+- [ ] Signed updates, rollback and disk encryption
+- [ ] Drivers for real hardware (NVMe, Wi-Fi, NVIDIA)
+
+## Contributing
+
+Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) first - it covers the code style, the i18n workflow and how to test changes. The short version:
+
+```bash
+npm ci
+npx tsc --noEmit
+npm run check:i18n -- --strict
+npm run build
+cargo test -p rustonos-clock-core -p rustonos-sysd
+```
+
+## License and credits
+
+Our own code in this repository is released under the **MIT License** - see [`LICENSE`](LICENSE). Third-party applications in the catalog keep their own licenses (MIT, Apache-2.0, MPL-2.0, GPL-3.0, AGPL-3.0, ...) and are not bundled with RustonOS: they are installed separately from their upstream sources.
+
+Built with [Linux](https://kernel.org), [Debian](https://debian.org), [React](https://react.dev), [Vite](https://vite.dev), [Tailwind CSS](https://tailwindcss.com), [Leptos](https://leptos.dev), [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen), [chrono-tz](https://github.com/chronotope/chrono-tz), [Lucide](https://lucide.dev) and [Rustyard](https://rustyard.store).
+
+App names and logos belong to their respective authors. The browser implementations of Argus, Prism and rustyfiles in RustonOS are independent web implementations, not official builds.
+
+<div align="center">
+  <img src="docs/footer.svg" alt="Fast. Native. Intelligent." width="100%" />
+</div>

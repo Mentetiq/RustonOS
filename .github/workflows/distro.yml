@@ -66,11 +66,13 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           zip -rq public/RustonOS.zip \
-            .gitattributes .gitignore README.md APPS.md index.html package*.json \
-            tsconfig.json vite.config.ts Cargo.toml Cargo.lock crates scripts apps src \
+            .gitattributes .gitignore README.md APPS.md CONTRIBUTING.md SECURITY.md LICENSE \
+            index.html package*.json tsconfig.json vite.config.ts Cargo.toml Cargo.lock \
+            crates scripts apps docs src \
             public/sunset.jpg public/apps public/settings \
             kernel/README.md kernel/build.sh kernel/version kernel/configs kernel/init \
             distro/README.md distro/build.sh distro/rootfs-overlay distro/screenshot-alpha.png \
+            distro/screenshot-desktop.png distro/screenshot-launcher.png distro/logos-sheet.png \
             distro/run-vm.ps1 distro/run-vm.cmd distro/run-vbox.ps1 distro/run-vbox.cmd \
             .github \
             -x 'public/RustonOS.zip'

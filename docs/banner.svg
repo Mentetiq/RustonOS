@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="RustonOS - a desktop OS with a Linux kernel and a Rust soul">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17111f"/>
+      <stop offset="0.45" stop-color="#2c1a33"/>
+      <stop offset="0.75" stop-color="#55293a"/>
+      <stop offset="1" stop-color="#8a3f42"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffd9a8" stop-opacity="0.95"/>
+      <stop offset="0.55" stop-color="#ffb37a" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ff8a5c" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="accent" cx="0.25" cy="0.15" r="1">
+      <stop offset="0" stop-color="#ffc08a"/>
+      <stop offset="0.55" stop-color="#ff8a5c"/>
+      <stop offset="1" stop-color="#e6543a"/>
+    </radialGradient>
+    <linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.16"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0.05"/>
+    </linearGradient>
+    <linearGradient id="water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#b0605e" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#1a1223" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="dockgrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4b4360" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#221d31" stop-opacity="0.9"/>
+    </linearGradient>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+    <filter id="drop" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="10" stdDeviation="16" flood-color="#080512" flood-opacity="0.55"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="320" fill="url(#sky)"/>
+  <circle cx="915" cy="176" r="120" fill="url(#sun)"/>
+  <circle cx="915" cy="176" r="34" fill="#ffdfb2" opacity="0.9"/>
+
+  <path d="M0 236 L120 196 L210 226 L320 182 L410 222 L520 190 L600 224 L700 196 L790 228 L880 202 L980 232 L1080 204 L1200 230 L1200 320 L0 320 Z" fill="#241826" opacity="0.9"/>
+  <path d="M0 262 L90 240 L190 258 L300 232 L410 256 L520 236 L640 260 L760 238 L860 258 L980 240 L1090 260 L1200 244 L1200 320 L0 320 Z" fill="#1a1222"/>
+  <rect y="268" width="1200" height="52" fill="url(#water)" opacity="0.5"/>
+  <g stroke="#ffcfae" stroke-width="1.5" opacity="0.18">
+    <line x1="820" y1="286" x2="1010" y2="286"/>
+    <line x1="850" y1="296" x2="980" y2="296"/>
+    <line x1="800" y1="306" x2="1030" y2="306"/>
+  </g>
+
+  <g transform="translate(64 84)" filter="url(#drop)">
+    <rect width="80" height="80" rx="22" fill="url(#accent)"/>
+    <g transform="translate(18 20) scale(1.35)" fill="#2b1a1f">
+      <path d="M6 13Q7 6 16 6T26 13L31 17L31 21L26 17L29 23L26 23L22 18L23 24H20L18 19H14L12 24H9L10 18L6 23H3L6 17L1 21V17Z"/>
+      <path d="M9 13Q-2 11 3 1L5 6L10 4L7 9L11 10M23 13Q34 11 29 1L27 6L22 4L25 9L21 10"/>
+      <circle cx="12.5" cy="12" r="1.8" fill="#ffe1c4"/>
+      <circle cx="19.5" cy="12" r="1.8" fill="#ffe1c4"/>
+    </g>
+  </g>
+
+  <g font-family="'Segoe UI', Inter, system-ui, -apple-system, sans-serif">
+    <text x="164" y="130" font-size="54" font-weight="700" fill="#ffffff" letter-spacing="-1.5">RustonOS</text>
+    <text x="166" y="163" font-size="17" fill="#ffffff" fill-opacity="0.74" letter-spacing="0.2">A desktop OS with a Linux kernel and a Rust soul.</text>
+
+    <g transform="translate(166 192)" font-size="12.5" font-weight="600">
+      <g>
+        <rect width="74" height="26" rx="13" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.18"/>
+        <text x="37" y="17" text-anchor="middle" fill="#ffd9c2">73 apps</text>
+      </g>
+      <g transform="translate(82 0)">
+        <rect width="104" height="26" rx="13" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.18"/>
+        <text x="52" y="17" text-anchor="middle" fill="#ffd9c2">11 languages</text>
+      </g>
+      <g transform="translate(194 0)">
+        <rect width="100" height="26" rx="13" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.18"/>
+        <text x="50" y="17" text-anchor="middle" fill="#ffd9c2">Rust daemons</text>
+      </g>
+      <g transform="translate(302 0)">
+        <rect width="150" height="26" rx="13" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.18"/>
+        <text x="75" y="17" text-anchor="middle" fill="#ffd9c2">QEMU · VirtualBox</text>
+      </g>
+    </g>
+  </g>
+
+  <g transform="translate(800 64)" filter="url(#drop)">
+    <rect width="340" height="196" rx="18" fill="url(#glass)" stroke="#ffffff" stroke-opacity="0.22"/>
+    <rect x="1" y="1" width="338" height="34" rx="17" fill="#ffffff" fill-opacity="0.06"/>
+    <circle cx="20" cy="18" r="5" fill="#ff8a5c"/>
+    <circle cx="38" cy="18" r="5" fill="#ffd166"/>
+    <circle cx="56" cy="18" r="5" fill="#7ce0b0"/>
+    <rect x="150" y="10" width="140" height="16" rx="8" fill="#ffffff" fill-opacity="0.08"/>
+    <g transform="translate(22 56)">
+      <rect width="130" height="10" rx="5" fill="#ffffff" fill-opacity="0.45"/>
+      <rect y="20" width="200" height="7" rx="3.5" fill="#ffffff" fill-opacity="0.2"/>
+      <rect y="34" width="170" height="7" rx="3.5" fill="#ffffff" fill-opacity="0.2"/>
+      <g transform="translate(0 58)">
+        <rect width="88" height="28" rx="8" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.16"/>
+        <rect x="96" width="88" height="28" rx="8" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.16"/>
+        <rect x="192" width="88" height="28" rx="8" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.16"/>
+      </g>
+    </g>
+    <g transform="translate(70 152)">
+      <rect width="200" height="34" rx="12" fill="url(#dockgrad)" stroke="#ffffff" stroke-opacity="0.2"/>
+      <g transform="translate(14 8)">
+        <rect width="18" height="18" rx="5" fill="#ff8a5c"/>
+        <rect x="26" width="18" height="18" rx="5" fill="#5ab0ff"/>
+        <rect x="52" width="18" height="18" rx="5" fill="#ffd166"/>
+        <rect x="78" width="18" height="18" rx="5" fill="#7ce0b0"/>
+        <rect x="104" width="18" height="18" rx="5" fill="#c79bff"/>
+        <rect x="130" width="18" height="18" rx="5" fill="#ff9fb4"/>
+        <rect x="156" width="18" height="18" rx="5" fill="#8fd3ff"/>
+      </g>
+    </g>
+    <g transform="translate(70 152)">
+      <rect x="14" y="30" width="18" height="4" rx="2" fill="#ff8a5c"/>
+    </g>
+  </g>
+
+  <g font-family="'Segoe UI', Inter, system-ui, sans-serif">
+    <text x="1136" y="296" text-anchor="end" font-size="12" fill="#ffffff" fill-opacity="0.45" letter-spacing="1.2">RUSTONOS.STORE · GITHUB.COM/SYNT2X/RUSTONOS</text>
+  </g>
+</svg>

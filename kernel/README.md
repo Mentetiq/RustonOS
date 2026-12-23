@@ -1,36 +1,36 @@
-# RustonOS — ядро (этап «только ядро»)
+# RustonOS kernel (Linux, minimal configuration)
 
-На этом этапе собирается только ядро Linux для x86_64 и минимальная проверочная initramfs, без userland, оболочки и дистрибутива. Следующий этап — собрать вокруг ядра корневую файловую систему и оболочку, затем дистрибутив.
+This directory contains everything needed to build the RustonOS kernel: the Linux version, a minimal configuration for x86_64, a test initramfs, and the GitHub Actions workflow that produces the artifacts. The build output is the base of the whole OS - the bootable kernel that the RustonOS shell and the distro run on.
 
-- **Версия ядра:** Linux 6.18.68 LTS (закреплена в `kernel/version`, SHA-256 проверяется при сборке).
-- **Конфигурация:** `kernel/configs/rustonos-qemu.config` поверх `tinyconfig`: serial-консоль `ttyS0`, initramfs, ELF/скрипты, proc/sysfs/devtmpfs, ACPI poweroff, PCI + virtio (blk, net, console), ext4, базовый IPv4. Без модулей и отладочной информации.
-- **Localversion:** `-rustonos` → ядро представляется как `6.18.68-rustonos`.
-- **Initramfs:** статический `/init` на C (`kernel/init/init.c`) — монтирует `/proc`, `/sys`, `/dev`, печатает версию ядра и uptime, затем выключает машину. Это заглушка для проверки загрузки, а не userland.
+- **Kernel source:** Linux 6.18.68 LTS (pinned in `kernel/version`, tarball SHA-256 verified during build).
+- **Configuration:** `kernel/configs/rustonos-qemu.config` is merged over `tinyconfig`: serial console `ttyS0`, initramfs, ELF/script, proc/sysfs/devtmpfs, ACPI poweroff, PCI + virtio (blk, net, console), ext4, basic IPv4 networking, SATA/AHCI and SCSI, bochs/virtio/vmwgfx DRM, VESA framebuffer, USB HID. Everything else stays off.
+- **Localversion:** `-rustonos`, so the release string is `6.18.68-rustonos`.
+- **Initramfs:** a static `/init` written in C (`kernel/init/init.c`) mounts `/proc`, `/sys`, `/dev`, prints kernel and uptime information, then powers the machine off. This is a build check, not a userland.
 
-## Сборка
+## Build
 
-Локально (Linux, WSL или macOS с GNU-утилитами):
+Anywhere with Linux tooling (Linux, WSL, or macOS with GNU tools):
 
 ```bash
 bash kernel/build.sh
 ```
 
-В облаке: workflow `.github/workflows/kernel.yml` (GitHub Actions, `ubuntu-24.04`) запускается вручную (`workflow_dispatch`) или при изменениях в `kernel/`. Результат — артефакт `rustonos-kernel`.
+Or use `.github/workflows/kernel.yml` (GitHub Actions, `ubuntu-24.04`): it runs on manual dispatch or on a push that touches `kernel/`. The workflow uploads the artifact `rustonos-kernel`.
 
-Нужные пакеты: `build-essential bc bison flex libssl-dev libelf-dev cpio xz-utils gcc curl`.
+You need: `build-essential bc bison flex libssl-dev libelf-dev cpio xz-utils gcc curl`.
 
-## Артефакты (`kernel/out/`, не коммитятся)
+## Artifacts (`kernel/out/`, not committed)
 
-| Файл | Что это |
+| File | What it is |
 |---|---|
-| `bzImage` | сжатое загрузочное ядро x86_64 |
-| `initramfs.cpio.gz` | минимальная проверочная initramfs с `/init` |
-| `config` | итоговый `.config` ядра |
-| `System.map` | карта символов |
-| `SHA256SUMS` | контрольные суммы артефактов |
-| `BUILD-INFO` | версия, `kernelrelease`, компилятор, время сборки |
+| `bzImage` | compressed x86_64 kernel image |
+| `initramfs.cpio.gz` | minimal test initramfs with `/init` |
+| `config` | the final kernel `.config` |
+| `System.map` | kernel symbol table |
+| `SHA256SUMS` | artifact checksums |
+| `BUILD-INFO` | version, `kernelrelease`, compiler, build time |
 
-## Запуск в QEMU (для проверки)
+## Boot test in QEMU (optional)
 
 ```bash
 qemu-system-x86_64 \
@@ -41,13 +41,11 @@ qemu-system-x86_64 \
   -nographic -no-reboot
 ```
 
-Ожидаемый результат: сообщения ядра в serial-консоли, затем строки `[RustonOS] init: kernel 6.18.68-rustonos ...` и `minimal initramfs works, powering off`, после чего QEMU завершается.
+What you should see: kernel messages on the serial console, the line `[RustonOS] init: kernel 6.18.68-rustonos ...`, then `minimal initramfs works, powering off`, after which QEMU exits.
 
-## Чего здесь ещё нет
+## Limitations
 
-- корневой файловой системы и userland (busybox, системные библиотеки, пакеты);
-- оболочки RustonOS и приложений;
-- установщика, ISO и загрузчика;
-- постоянного диска: ядро пока проверяется с initramfs в памяти.
-
-Скрипты ВМ из предыдущего шага удалены по команде «откат»; для сборки ядра достаточно GitHub Actions или любого Linux-окружения.
+- No userland in the initramfs (busybox, utilities, shell) - only the test `/init`.
+- The RustonOS shell is not part of the initramfs; it runs in the distro image.
+- No installer, ISO or UEFI yet.
+- Kernel builds need a Linux toolchain: on Windows use WSL, or let GitHub Actions compile it.

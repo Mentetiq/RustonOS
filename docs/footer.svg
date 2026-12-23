@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="120" viewBox="0 0 1200 120" role="img" aria-label="RustonOS - Fast. Native. Intelligent.">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1b1426"/>
+      <stop offset="0.55" stop-color="#2c1a33"/>
+      <stop offset="1" stop-color="#4a2436"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ff8a5c" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#ff8a5c" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffc08a"/>
+      <stop offset="1" stop-color="#e6543a"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="120" fill="url(#bg)"/>
+  <ellipse cx="600" cy="60" rx="420" ry="90" fill="url(#glow)"/>
+  <g font-family="'Segoe UI', Inter, system-ui, sans-serif" text-anchor="middle">
+    <text x="600" y="58" font-size="22" font-weight="700" fill="#ffffff" letter-spacing="-0.4">Fast. Native. Intelligent.</text>
+    <text x="600" y="82" font-size="12" fill="#ffffff" fill-opacity="0.55" letter-spacing="2.4">RUSTONOS · LINUX KERNEL + RUST SERVICES · ALPHA</text>
+  </g>
+</svg>
