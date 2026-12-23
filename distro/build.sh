@@ -196,7 +196,12 @@ EOF
 grub-install --target=i386-pc --boot-directory="$MNT/boot" --modules="part_msdos ext2" --recheck "$LOOP"
 grub-install --target=x86_64-efi --efi-directory="$MNT/boot/efi" --boot-directory="$MNT/boot" \
   --bootloader-id=RustonOS --removable --no-nvram --modules="part_msdos ext2 fat" --recheck
+# The EFI GRUB may look for its config relative to the ESP root (/boot/grub)
+# or under its own EFI directory - keep a copy in both places.
+mkdir -p "$MNT/boot/efi/boot/grub"
+cp "$MNT/boot/grub/grub.cfg" "$MNT/boot/efi/boot/grub/grub.cfg"
 cp "$MNT/boot/grub/grub.cfg" "$MNT/boot/efi/EFI/BOOT/grub.cfg"
+find "$MNT/boot/efi" -maxdepth 3 | sed "s|$MNT/boot/efi|ESP|" | sort
 
 sync
 umount "$MNT/boot/efi"
