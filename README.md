@@ -42,9 +42,14 @@ Everything third-party keeps its upstream name, logo and license. Only RustonOS 
 |---|---|
 | ![RustonOS desktop](distro/screenshot-desktop.png) | ![RustonOS launcher](distro/screenshot-launcher.png) |
 
-| First boot (Welcome) | The 73-app logo sheet |
-|---|---|
-| ![Welcome](distro/screenshot-alpha.png) | ![App logos](distro/logos-sheet.png) |
+![First boot: Welcome](distro/screenshot-alpha.png)
+
+<details>
+<summary><b>All 73 app logos</b></summary>
+
+![App logos](distro/logos-sheet.png)
+
+</details>
 
 ## Highlights
 

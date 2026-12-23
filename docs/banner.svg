@@ -74,7 +74,7 @@
       </g>
       <g transform="translate(194 0)">
         <rect width="100" height="26" rx="13" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.18"/>
-        <text x="50" y="17" text-anchor="middle" fill="#ffd9c2">Rust daemons</text>
+        <text x="50" y="17" text-anchor="middle" fill="#ffd9c2">Rust inside</text>
       </g>
       <g transform="translate(302 0)">
         <rect width="150" height="26" rx="13" fill="#ffffff" fill-opacity="0.1" stroke="#ffffff" stroke-opacity="0.18"/>
