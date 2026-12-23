@@ -44,6 +44,10 @@ The current build is called **`rustonos-alpha`**: RustonOS is alpha-only right n
 |---|---|
 | ![RustonOS desktop](distro/screenshot-desktop.png) | ![RustonOS launcher](distro/screenshot-launcher.png) |
 
+| Notifications | Notification centre |
+|---|---|
+| ![Notification](distro/screenshot-notifications.png) | ![Notification centre](distro/screenshot-notification-center.png) |
+
 ![First boot: Welcome](distro/screenshot-alpha.png)
 
 <details>
