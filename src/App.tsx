@@ -449,7 +449,7 @@ function Shell({
     [query, setQuery] = useState(""),
     [now, tick] = useState(new Date()),
     [alerts, setAlerts] = useState<string[]>(() =>
-      session ? [] : [t("RustonOS v0.1 · Рабочий стол готов")],
+      session ? [] : [t("rustonos-alpha · Рабочий стол готов")],
     ),
     [toast, setToast] = useState(""),
     [tbOpen, setTbOpen] = useState(false),

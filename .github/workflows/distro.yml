@@ -84,7 +84,7 @@ jobs:
       - name: Upload distribution artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: rustonos-distro
+          name: rustonos-alpha
           path: distro/out/
           if-no-files-found: error
           retention-days: 30
@@ -92,7 +92,7 @@ jobs:
       - name: Job summary
         run: |
           {
-            echo "### RustonOS alpha distro"
+            echo "### rustonos-alpha"
             echo '```'
             cat distro/out/BUILD-INFO
             cat distro/out/SHA256SUMS

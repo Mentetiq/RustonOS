@@ -3,7 +3,7 @@
 .SYNOPSIS
   Запускает alpha-образ RustonOS в Oracle VirtualBox.
 .DESCRIPTION
-  Использует distro\out\rustonos-alpha.vdi (артефакт rustonos-distro из CI или
+  Использует distro\out\rustonos-alpha.vdi (артефакт rustonos-alpha из CI или
   собранный distro/build.sh). Если образа ещё нет, но есть qcow2 + qemu-img,
   скрипт попробует сконвертировать его в VDI.
   Виртуальная машина: BIOS, 2048 МБ RAM, 2 CPU, VMSVGA, диск SATA/AHCI.
@@ -13,7 +13,7 @@
   .\distro\run-vbox.ps1 -MemoryMB 4096 -Cpus 4
 #>
 param(
-  [string]$Name = "RustonOS-alpha",
+  [string]$Name = "rustonos-alpha",
   [int]$MemoryMB = 2048,
   [int]$Cpus = 2,
   [switch]$Recreate
@@ -51,13 +51,13 @@ if (-not (Test-Path $vdi)) {
       & $vbox convertfromraw $raw $vdi --format VDI
       Remove-Item $raw -ErrorAction SilentlyContinue
     } else {
-      Write-Host "Нет $vdi. Скачайте артефакт rustonos-distro (rustonos-alpha.vdi) из GitHub Actions"
+      Write-Host "Нет $vdi. Скачайте артефакт rustonos-alpha (rustonos-alpha.vdi) из GitHub Actions"
       Write-Host "или установите qemu-tools (qemu-img) для конвертации из $qcow2."
       exit 1
     }
   } else {
     Write-Host "Образ не найден: $vdi"
-    Write-Host "Скачайте артефакт rustonos-distro или соберите distro/build.sh."
+    Write-Host "Скачайте артефакт rustonos-alpha или соберите distro/build.sh."
     exit 1
   }
 }

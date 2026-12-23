@@ -1,6 +1,6 @@
 ﻿const zhCN: Record<string, string> = {
   "RustonOS — Рабочий стол": "RustonOS — 桌面",
-  "RustonOS v0.1 · Рабочий стол готов": "RustonOS v0.1 · 桌面已就绪",
+  "rustonos-alpha · Рабочий стол готов": "rustonos-alpha · 桌面已就绪",
   "RustonOS настроен. Добро пожаловать!": "RustonOS 已配置完成，欢迎使用！",
   "Добро пожаловать.md": "欢迎.md",
   "# RustonOS\nFast. Native. Intelligent.\n\nОткройте Rustic AI сочетанием Super + Space.\nЗаметки сохраняются в этом браузере.":
@@ -192,6 +192,7 @@
   "Запустить": "启动",
   "Запущено": "已启动",
   "Не удалось запустить приложение.": "无法启动应用。",
+  "Ранняя альфа: возможны баги и недоработки": "早期 Alpha：可能有错误和未完成之处",
 };
 
 export default zhCN;

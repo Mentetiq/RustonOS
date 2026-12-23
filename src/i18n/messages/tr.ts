@@ -1,6 +1,6 @@
 ﻿const tr: Record<string, string> = {
   "RustonOS — Рабочий стол": "RustonOS — Masaüstü",
-  "RustonOS v0.1 · Рабочий стол готов": "RustonOS v0.1 · Masaüstü hazır",
+  "rustonos-alpha · Рабочий стол готов": "rustonos-alpha · Masaüstü hazır",
   "RustonOS настроен. Добро пожаловать!": "RustonOS hazır. Hoş geldiniz!",
   "Добро пожаловать.md": "Hoş geldiniz.md",
   "# RustonOS\nFast. Native. Intelligent.\n\nОткройте Rustic AI сочетанием Super + Space.\nЗаметки сохраняются в этом браузере.":
@@ -192,6 +192,7 @@
   "Запустить": "Başlat",
   "Запущено": "Başlatıldı",
   "Не удалось запустить приложение.": "Uygulama başlatılamadı.",
+  "Ранняя альфа: возможны баги и недоработки": "Erken alfa: hatalar ve eksikler olabilir",
 };
 
 export default tr;

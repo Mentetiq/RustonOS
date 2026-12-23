@@ -176,8 +176,8 @@ set gfxpayload=1024x768x32
 insmod part_msdos
 insmod ext2
 search --no-floppy --file --set=root /boot/vmlinuz-$KERNEL_RELEASE
-menuentry "RustonOS alpha (Linux $KERNEL_RELEASE)" {
-  echo "Booting RustonOS alpha..."
+menuentry "rustonos-alpha (Linux $KERNEL_RELEASE)" {
+  echo "Booting rustonos-alpha..."
   linux /boot/vmlinuz-$KERNEL_RELEASE root=PARTUUID=$ROOT_PARTUUID rw rootfstype=ext4 rootwait console=tty0 console=ttyS0,115200 loglevel=4
 }
 EOF
@@ -195,7 +195,7 @@ qemu-img convert -f raw -O vdi "$IMG_RAW" "$OUT/rustonos-alpha.vdi"
 rm -f "$IMG_RAW"
 
 cat > "$OUT/BUILD-INFO" <<EOF
-name: RustonOS alpha distro
+name: rustonos-alpha
 base: Debian $SUITE (minbase)
 kernel: $KERNEL_RELEASE
 display: Xorg + openbox + Chromium kiosk (http://127.0.0.1:8080/)

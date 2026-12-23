@@ -40,8 +40,8 @@ Result in `distro/out/` (not committed):
 ## Running in VirtualBox
 
 1. Install Oracle VirtualBox (`VBoxManage` must be in `PATH` or in `%ProgramFiles%\Oracle\VirtualBox`).
-2. Get `distro\out\rustonos-alpha.vdi` (the `rustonos-distro` artifact from CI, or built by `distro/build.sh`).
-3. Run `distro\run-vbox.cmd` or `.\distro\run-vbox.ps1` - it creates the VM `RustonOS-alpha` (BIOS, 2048 MB RAM, 2 CPUs, VMSVGA without 3D, SATA/AHCI, NAT) and starts it. Options: `-MemoryMB 4096 -Cpus 4`, recreate with `-Recreate`.
+2. Get `distro\out\rustonos-alpha.vdi` (the `rustonos-alpha` artifact from CI, or built by `distro/build.sh`).
+3. Run `distro\run-vbox.cmd` or `.\distro\run-vbox.ps1` - it creates the VM `rustonos-alpha` (BIOS, 2048 MB RAM, 2 CPUs, VMSVGA without 3D, SATA/AHCI, NAT) and starts it. Options: `-MemoryMB 4096 -Cpus 4`, recreate with `-Recreate`.
 4. Manually: disk controller **SATA (AHCI)**, graphics **VMSVGA**, 2+ GB RAM, disk `rustonos-alpha.vdi`. IDE/SCSI and the old VBoxVGA are not needed. Networking: NAT; DHCP picks up an address.
 
 ## Running in QEMU
@@ -53,7 +53,7 @@ To get a raw image for writing to a USB stick (BIOS): `qemu-img convert -O raw d
 ## How to look at it on Windows (QEMU window)
 
 1. You need QEMU for Windows. The script looks for it in `%LOCALAPPDATA%\tools\qemu` (download the installer from https://qemu.weilnetz.de/ and unpack with 7-Zip into that folder; or set `QEMU_EXE`).
-2. `distro\out\rustonos-alpha.qcow2` should already be there (otherwise download the `rustonos-distro` artifact from the **Distro** workflow in GitHub Actions).
+2. `distro\out\rustonos-alpha.qcow2` should already be there (otherwise download the `rustonos-alpha` artifact from the **Distro** workflow in GitHub Actions).
 3. Launch:
    - double-click `distro\run-vm.cmd`, or
    - in PowerShell: `.\distro\run-vm.ps1` (force TCG: `.\distro\run-vm.ps1 -Tcg`).

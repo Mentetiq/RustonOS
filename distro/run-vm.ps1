@@ -34,7 +34,7 @@ if (!(Test-Path $qemu)) {
 }
 if (!(Test-Path $disk)) {
   Write-Host "Образ не найден: $disk"
-  Write-Host "Скачайте артефакт rustonos-distro (файл rustonos-alpha.qcow2) из workflow Distro в GitHub Actions"
+  Write-Host "Скачайте артефакт rustonos-alpha (файл rustonos-alpha.qcow2) из workflow Distro в GitHub Actions"
   Write-Host "и положите его в distro\out\, либо соберите образ через distro/build.sh."
   exit 1
 }
@@ -44,7 +44,7 @@ $common = @(
   "-smp", "$Cpus",
   "-vga", "std",
   "-display", "sdl",
-  "-name", "RustonOS alpha",
+  "-name", "rustonos-alpha",
   "-drive", "file=$disk,format=qcow2,if=virtio",
   "-netdev", "user,id=n0",
   "-device", "virtio-net-pci,netdev=n0"

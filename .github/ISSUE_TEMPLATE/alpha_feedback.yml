@@ -1,0 +1,42 @@
+name: Alpha feedback
+description: General feedback, ideas, or "it works on my machine"
+title: "[alpha] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for everything that is not a specific bug: impressions, missing features, "it booted fine here", or which app you would like next.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of feedback
+      options:
+        - It works (boot / desktop / apps)
+        - Something is missing
+        - Idea or improvement
+        - Performance
+        - Documentation
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Your feedback
+      placeholder: Booted in VirtualBox 7.x on Windows 11 in ~90 seconds. The dock looks great, but I miss...
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment (optional)
+      placeholder: QEMU 11 / VirtualBox 7 / browser, hardware, RAM, acceleration
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues
+          required: true

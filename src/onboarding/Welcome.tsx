@@ -202,6 +202,9 @@ export default function Welcome({
             <span className="w-brand-name">RustonOS</span>
             <span className="w-brand-sep" aria-hidden="true" />
             <span className="w-brand-tag">{t("Настройка системы")}</span>
+            <span className="w-brand-alpha" title={t("Ранняя альфа: возможны баги и недоработки")}>
+              alpha
+            </span>
           </div>
           {replay ? (
             <button

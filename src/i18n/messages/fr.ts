@@ -1,6 +1,6 @@
 ﻿const fr: Record<string, string> = {
   "RustonOS — Рабочий стол": "RustonOS — Bureau",
-  "RustonOS v0.1 · Рабочий стол готов": "RustonOS v0.1 · Bureau prêt",
+  "rustonos-alpha · Рабочий стол готов": "rustonos-alpha · Bureau prêt",
   "Открытые окна и сведения о системе": "Fenêtres ouvertes et infos système",
   "RustonOS настроен. Добро пожаловать!": "RustonOS est prêt. Bienvenue !",
   "Добро пожаловать.md": "Bienvenue.md",
@@ -192,6 +192,7 @@
   "Запустить": "Lancer",
   "Запущено": "Lancée",
   "Не удалось запустить приложение.": "Impossible de lancer l'application.",
+  "Ранняя альфа: возможны баги и недоработки": "Alpha précoce : bogues et lacunes possibles",
 };
 
 export default fr;

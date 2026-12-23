@@ -1,0 +1,71 @@
+name: Bug report
+description: Something in rustonos-alpha is broken
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing the alpha! One bug per issue, please.
+        Before you start: this is an early alpha with known limitations - see [docs/ALPHA-TESTING.md](https://github.com/synt2x/RustonOS/blob/main/docs/ALPHA-TESTING.md) and the "Known limitations" section of the README.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug.
+      placeholder: After choosing Arabic in Welcome, the dock labels stay LTR...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Boot the image in QEMU
+        2. Open Welcome
+        3. Select Arabic
+        4. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where did it happen?
+      options:
+        - QEMU (virtio)
+        - VirtualBox (SATA/AHCI)
+        - Web shell (npm run dev)
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Build
+      description: Paste BUILD-INFO from the artifact (kernel, base, built_at_utc) or the commit hash.
+      placeholder: kernel 6.18.68-rustonos · built_at_utc 2026-12-23T...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs and screenshots
+      description: Screenshot, serial console output, `journalctl -b` or browser console errors.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues
+          required: true
+        - label: I understand this is an alpha and many things are unfinished
+          required: true

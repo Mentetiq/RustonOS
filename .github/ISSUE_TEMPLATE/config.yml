@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Alpha testing guide
+    url: https://github.com/synt2x/RustonOS/blob/main/docs/ALPHA-TESTING.md
+    about: Checklist, known limitations and how to report.
+  - name: Security report
+    url: https://github.com/synt2x/RustonOS/blob/main/SECURITY.md
+    about: Please report vulnerabilities privately, not as a public issue.
+  - name: Rustyard Store
+    url: https://rustyard.store
+    about: The app catalog and package manager RustonOS is built around.

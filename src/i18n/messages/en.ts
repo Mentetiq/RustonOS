@@ -3,7 +3,7 @@ import enApps from "./en-apps";
 const enCore: Record<string, string> = {
   // Window / document meta
   "RustonOS — Рабочий стол": "RustonOS — Desktop",
-  "RustonOS v0.1 · Рабочий стол готов": "RustonOS v0.1 · Desktop ready",
+  "rustonos-alpha · Рабочий стол готов": "rustonos-alpha · Desktop ready",
   "Добро пожаловать в RustonOS!": "Welcome to RustonOS!",
   "RustonOS настроен. Добро пожаловать!": "RustonOS is ready. Welcome!",
   "Добро пожаловать.md": "Welcome.md",
@@ -246,6 +246,7 @@ const enCore: Record<string, string> = {
   "Запустить": "Launch",
   "Запущено": "Launched",
   "Не удалось запустить приложение.": "Could not launch the application.",
+  "Ранняя альфа: возможны баги и недоработки": "Early alpha: expect bugs and rough edges",
 };
 
 const en: Record<string, string> = { ...enCore, ...enApps };

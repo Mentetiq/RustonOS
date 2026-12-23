@@ -89,6 +89,6 @@ Windows launchers: `distro/run-vm.cmd` (QEMU, WHPX with TCG fallback) and `distr
 ## CI
 
 - **Kernel** (`kernel.yml`) - builds the kernel on `ubuntu-24.04`, uploads `rustonos-kernel`.
-- **Distro** (`distro.yml`) - manual; downloads the latest kernel artifact, builds the shell and both disk images, uploads `rustonos-distro`.
+- **Distro** (`distro.yml`) - manual; downloads the latest kernel artifact, builds the shell and both disk images, uploads `rustonos-alpha`.
 
 A kernel change is not in the distro until the Distro workflow runs again.

@@ -1,6 +1,6 @@
 ﻿const ptBR: Record<string, string> = {
   "RustonOS — Рабочий стол": "RustonOS — Área de trabalho",
-  "RustonOS v0.1 · Рабочий стол готов": "RustonOS v0.1 · Área de trabalho pronta",
+  "rustonos-alpha · Рабочий стол готов": "rustonos-alpha · Área de trabalho pronta",
   "RustonOS настроен. Добро пожаловать!": "O RustonOS está pronto. Boas-vindas!",
   "Добро пожаловать.md": "Boas-vindas.md",
   "# RustonOS\nFast. Native. Intelligent.\n\nОткройте Rustic AI сочетанием Super + Space.\nЗаметки сохраняются в этом браузере.":
@@ -192,6 +192,7 @@
   "Запустить": "Iniciar",
   "Запущено": "Iniciado",
   "Не удалось запустить приложение.": "Não foi possível iniciar o aplicativo.",
+  "Ранняя альфа: возможны баги и недоработки": "Alfa inicial: podem ocorrer erros e lacunas",
 };
 
 export default ptBR;

@@ -22,7 +22,7 @@
 ---
 
 > [!WARNING]
-> **RustonOS is an early alpha.** There is no disk installer and no UEFI boot yet, the image targets virtual machines (QEMU and VirtualBox), and data on the disk is not encrypted. Expect rough edges and breaking changes.
+> **This is only an alpha (`rustonos-alpha`).** Expect a lot of bugs, missing features and rough edges - many things simply do not work yet. There is no disk installer and no UEFI boot, the image targets virtual machines (QEMU and VirtualBox), and data on the disk is not encrypted. Please test it in a VM and report what breaks.
 
 ## What is RustonOS?
 
@@ -34,7 +34,9 @@ RustonOS is a small desktop OS assembled from three layers that belong together:
 
 Around that shell run two local services: **`rustonos-sysd`**, a dependency-free Rust daemon that reads `/proc` and performs allowlisted power actions, and **`rustonos-appd`**, a loopback-only installer API over the embedded app catalog.
 
-Everything third-party keeps its upstream name, logo and license. Only RustonOS system components carry our own names: **Settings**, **rustyfiles**, **Rustyard**, **Welcome**, **Qwark**, **Clock**, **Theta**, **RustonTun**.
+Everything third-party keeps its upstream name, logo and license. Only RustonOS system components carry our own names: **Settings**, **Rustyfiles**, **Rustyard**, **Welcome**, **Qwark**, **Clock**, **Theta**, **RustonTun**.
+
+The current build is called **`rustonos-alpha`**: RustonOS is alpha-only right now, so the disk images, the CI artifact and the VM use that name.
 
 ## Screenshots
 
@@ -94,15 +96,15 @@ Download `rustonos-alpha.vdi` from the same artifact, then:
 # or: .\distro\run-vbox.ps1 -MemoryMB 4096 -Cpus 4 -Recreate
 ```
 
-The script creates a VM named `RustonOS-alpha` (BIOS, VMSVGA, SATA/AHCI, NAT) and starts it. Manually:
+The script creates a VM named `rustonos-alpha` (BIOS, VMSVGA, SATA/AHCI, NAT) and starts it. Manually:
 
 ```bash
-VBoxManage createvm --name RustonOS-alpha --ostype Debian_64 --register
-VBoxManage modifyvm RustonOS-alpha --memory 2048 --cpus 2 --vram 64 \
+VBoxManage createvm --name rustonos-alpha --ostype Debian_64 --register
+VBoxManage modifyvm rustonos-alpha --memory 2048 --cpus 2 --vram 64 \
   --graphicscontroller vmsvga --boot1 disk --nic1 nat
-VBoxManage storagectl RustonOS-alpha --name SATA --add sata --controller IntelAhci --portcount 1 --bootable on
-VBoxManage storageattach RustonOS-alpha --storagectl SATA --port 0 --device 0 --type hdd --medium distro/out/rustonos-alpha.vdi
-VBoxManage startvm RustonOS-alpha --type gui
+VBoxManage storagectl rustonos-alpha --name SATA --add sata --controller IntelAhci --portcount 1 --bootable on
+VBoxManage storageattach rustonos-alpha --storagectl SATA --port 0 --device 0 --type hdd --medium distro/out/rustonos-alpha.vdi
+VBoxManage startvm rustonos-alpha --type gui
 ```
 
 ### Option C - run the shell in a browser
@@ -253,9 +255,20 @@ RustonOS/
 | Workflow | Trigger | Output |
 |---|---|---|
 | **Kernel** | push touching `kernel/`, or manual | `rustonos-kernel`: `bzImage`, initramfs, config, System.map, checksums |
-| **Distro** | manual | `rustonos-distro`: `rustonos-alpha.qcow2`, `rustonos-alpha.vdi`, `SHA256SUMS`, `BUILD-INFO` |
+| **Distro** | manual | `rustonos-alpha`: `rustonos-alpha.qcow2`, `rustonos-alpha.vdi`, `SHA256SUMS`, `BUILD-INFO` |
 
 Both run on `ubuntu-24.04`. The Distro workflow picks the latest successful Kernel artifact, which is why a kernel change is released by running Distro afterwards.
+
+## Help test the alpha
+
+`rustonos-alpha` is the only release we have, and it needs testers more than features. If you can boot a VM, you can help.
+
+1. **Get the image** - download `rustonos-alpha.qcow2` or `rustonos-alpha.vdi` from the latest **Distro** artifact.
+2. **Boot it** - QEMU or VirtualBox (see [Install](#install)); 2 GB RAM is enough, 4 GB is smoother.
+3. **Walk the checklist** - Welcome, languages (all 11), dock, launcher, every core app, Rustyard, a power action, a reboot. The full list is in [`docs/ALPHA-TESTING.md`](docs/ALPHA-TESTING.md).
+4. **Report what broke** - open an issue with the **Bug report** template: what you did, what you expected, what happened, a screenshot and `BUILD-INFO`.
+
+Even "it booted fine on my machine" is useful - use the **Alpha feedback** template. Honest works / doesn't-work lists are exactly what makes an alpha worth testing.
 
 ## Roadmap
 
@@ -284,7 +297,7 @@ cargo test -p rustonos-clock-core -p rustonos-sysd
 
 ## License and credits
 
-Our own code in this repository is released under the **MIT License** - see [`LICENSE`](LICENSE). Third-party applications in the catalog keep their own licenses (MIT, Apache-2.0, MPL-2.0, GPL-3.0, AGPL-3.0, ...) and are not bundled with RustonOS: they are installed separately from their upstream sources.
+Our own code in this repository is released under the **MIT License**, © 2026 **Mentetiq** and **Yaroslav Potevskoy** - see [`LICENSE`](LICENSE). Third-party applications in the catalog keep their own licenses (MIT, Apache-2.0, MPL-2.0, GPL-3.0, AGPL-3.0, ...) and are not bundled with RustonOS: they are installed separately from their upstream sources. Every third-party component, dependency and attribution is listed in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md).
 
 Built with [Linux](https://kernel.org), [Debian](https://debian.org), [React](https://react.dev), [Vite](https://vite.dev), [Tailwind CSS](https://tailwindcss.com), [Leptos](https://leptos.dev), [wasm-bindgen](https://github.com/rustwasm/wasm-bindgen), [chrono-tz](https://github.com/chronotope/chrono-tz), [Lucide](https://lucide.dev) and [Rustyard](https://rustyard.store).
 
