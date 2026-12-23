@@ -166,7 +166,7 @@ PART="${LOOP}p2"
 for _ in $(seq 1 50); do [ -b "$PART" ] && [ -b "$ESP_PART" ] && break; sleep 0.2; done
 [ -b "$PART" ] && [ -b "$ESP_PART" ] || { echo "Не появились разделы $ESP_PART/$PART" >&2; exit 1; }
 
-mkfs.vfat -F 32 -n RUSTONOS-ESP "$ESP_PART" >/dev/null
+mkfs.vfat -F 32 -n RUSTONESP "$ESP_PART" >/dev/null
 mkfs.ext4 -q -F -L rustonos-root -O '^orphan_file,^metadata_csum_seed' "$PART"
 # PARTUUID раздела вместо /dev/vda1: образ грузится и на virtio-blk (QEMU), и на SATA/AHCI (VirtualBox).
 # Без initramfs ядро умеет root=PARTUUID=..., но не root=UUID=... (UUID файловой системы).
