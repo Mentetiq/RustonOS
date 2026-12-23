@@ -204,8 +204,14 @@ header i {
 .status {
   gap: 17px;
 }
-.bell {
+/* Only the tray button needs a positioning context for its badge - not
+   aside.bell, the notification panel itself. */
+.tray .bell {
   position: relative;
+}
+aside.bell {
+  width: 300px;
+  max-width: 92vw;
 }
 .taskbar .date {
   position: static;
