@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         Thanks for testing the alpha! One bug per issue, please.
-        Before you start: this is an early alpha with known limitations - see [docs/ALPHA-TESTING.md](https://github.com/synt2x/RustonOS/blob/main/docs/ALPHA-TESTING.md) and the "Known limitations" section of the README.
+        Before you start: this is an early alpha with known limitations - see [docs/ALPHA-TESTING.md](https://github.com/Mentetiq/RustonOS/blob/main/docs/ALPHA-TESTING.md) and the "Known limitations" section of the README.
   - type: textarea
     id: what-happened
     attributes:

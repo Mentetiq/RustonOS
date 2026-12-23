@@ -3,7 +3,7 @@
 This directory contains everything needed to build the RustonOS kernel: the Linux version, a minimal configuration for x86_64, a test initramfs, and the GitHub Actions workflow that produces the artifacts. The build output is the base of the whole OS - the bootable kernel that the RustonOS shell and the distro run on.
 
 - **Kernel source:** Linux 6.18.68 LTS (pinned in `kernel/version`, tarball SHA-256 verified during build).
-- **Configuration:** `kernel/configs/rustonos-qemu.config` is merged over `tinyconfig`: serial console `ttyS0`, initramfs, ELF/script, proc/sysfs/devtmpfs, ACPI poweroff, PCI + virtio (blk, net, console), ext4, basic IPv4 networking, SATA/AHCI and SCSI, bochs/virtio/vmwgfx DRM, VESA framebuffer, USB HID. Everything else stays off.
+- **Configuration:** `kernel/configs/rustonos-qemu.config` is merged over `tinyconfig`: serial console `ttyS0`, initramfs, ELF/script, proc/sysfs/devtmpfs, ACPI poweroff, EFI (stub), PCI + virtio (blk, net, console), ext4, basic IPv4 networking, SATA/AHCI, SCSI and NVMe, bochs/virtio/vmwgfx/vboxvideo DRM, VESA framebuffer, USB HID and storage, Intel/Realtek NICs. Everything else stays off.
 - **Localversion:** `-rustonos`, so the release string is `6.18.68-rustonos`.
 - **Initramfs:** a static `/init` written in C (`kernel/init/init.c`) mounts `/proc`, `/sys`, `/dev`, prints kernel and uptime information, then powers the machine off. This is a build check, not a userland.
 

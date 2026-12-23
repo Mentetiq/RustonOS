@@ -48,7 +48,13 @@ Result in `distro/out/` (not committed):
 
 In QEMU, `ruston` logs into the graphical session automatically. Its password is random per build; to set a known one for serial debugging, build with `RUSTONOS_RUSTON_PASSWORD=... sudo -E bash distro/build.sh`. `root` is locked.
 
-To get a raw image for writing to a USB stick (BIOS): `qemu-img convert -O raw distro/out/rustonos-alpha.qcow2 rustonos-alpha.img`.
+## Bootable USB stick
+
+1. `qemu-img convert -f qcow2 -O raw distro/out/rustonos-alpha.qcow2 rustonos-alpha.img` (about 4 GB).
+2. Write it to an 8 GB+ stick: **Rufus** in DD mode or **balenaEtcher** on Windows, or `sudo dd if=rustonos-alpha.img of=/dev/sdX bs=4M status=progress conv=fsync` on Linux/macOS (check `/dev/sdX` with `lsblk`!).
+3. Boot the PC from the stick in Legacy/BIOS (CSM) mode. UEFI is not supported yet.
+
+The stick is fully erased, and the alpha has no installer: it runs from the stick and keeps changes on it. Shut down through the power menu or with `sudo poweroff`.
 
 ## How to look at it on Windows (QEMU window)
 
@@ -78,7 +84,7 @@ Without `-serial stdio` (in the background) serial can go to a file or TCP. For 
 ## Alpha limitations
 
 - BIOS/MBR only (UEFI boot and an ISO image come later).
-- Virtualization targets: QEMU (virtio-blk/net, VGA std) and VirtualBox (SATA/AHCI, VMSVGA, PS/2). Drivers for real PCs (NVMe, network cards, Wi-Fi, NVIDIA GPUs) are not included.
+- Virtualization targets: QEMU (virtio-blk/net, VGA std) and VirtualBox (SATA/AHCI, VMSVGA, PS/2). The kernel also has NVMe, Intel/Realtek NICs and USB storage for real PCs; Wi-Fi firmware and NVIDIA GPUs are not included.
 - Chromium runs with `--disable-gpu` (software rendering) and its normal sandbox (needs `CONFIG_USER_NS=y` in the kernel).
 - Networking is set up for QEMU user-net / VirtualBox NAT: DHCP + DNS from the virtual network.
 - No default passwords: root is locked, the `ruston` password is random per build (see `RUSTONOS_RUSTON_PASSWORD`).

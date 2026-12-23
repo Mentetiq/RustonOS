@@ -78,7 +78,7 @@ These applications are **not bundled** with RustonOS. They are listed in [`apps/
 | 66 | Typst | app | Apache-2.0 | [github.com/typst/typst](https://github.com/typst/typst) |
 | 67 | Clash Verge Rev | app | GPL-3.0 | [github.com/clash-verge-rev/clash-verge-rev](https://github.com/clash-verge-rev/clash-verge-rev) |
 | 68 | yoinks | app | MIT | [github.com/pablostanley/yoinks](https://github.com/pablostanley/yoinks) |
-| 69 | Welcome | own | MIT | - |
+| 69 | Welcome | own | MIT | [github.com/Mentetiq/rustonos-welcome](https://github.com/Mentetiq/rustonos-welcome) |
 | 70 | rustic | app | Apache-2.0 | [github.com/rustic-rs/rustic](https://github.com/rustic-rs/rustic) |
 | 71 | RustDesk | app | AGPL-3.0 | [github.com/rustdesk/rustdesk](https://github.com/rustdesk/rustdesk) |
 | 72 | Odilia | app | MIT | [github.com/odilia-app/odilia](https://github.com/odilia-app/odilia) |

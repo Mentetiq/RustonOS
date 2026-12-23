@@ -47,7 +47,7 @@ Draft from 21.12.2026. All links given by the user are application choices, not 
 | 31 | **yoinks** | `pablostanley/yoinks` (MIT) | Video download from the terminal / into Media |
 | 32 | **ArtCraft suite** | `storytold/artcraft`, `storytold/fontcraft` (Apache-2.0) + `getartcraft.com/apps/*` | 17 apps + FontCraft; available only by choice in Welcome/Store, nothing preinstalled |
 | 33 | **Typst** | `typst/typst` (Apache-2.0) | Typesetting to PDF |
-| 34 | **Welcome** | Ours (in progress) | First launch and app selection |
+| 34 | **Welcome** | `Mentetiq/rustonos-welcome` (ours, in progress) | First launch and app selection |
 | 35 | **Rustic Backup** | `rustic-rs/rustic` (Apache-2.0) | Encrypted, deduplicated backups |
 | 36 | **Remote Desktop** | `rustdesk/rustdesk` (AGPL-3.0) | Remote access |
 | 37 | **Accessibility** | `odilia-app/odilia` (MIT, screen reader), `infinityabundance/ferrokey` (Apache-2.0, on-screen keyboard) | Accessibility |
@@ -58,7 +58,7 @@ PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft, EffectCraft, AniCraft,
 
 ## 3. Our projects in development
 
-Qwark (`Mentetiq/qwark`), Theta (`Mentetiq/theta`), RustonTun (`Mentetiq/rustontun`), Settings (`Mentetiq/ruston-settings`), Clock (`Mentetiq/clock-ruston`), Welcome (+ the system: kernel, shell, Store).
+Qwark (`Mentetiq/qwark`), Theta (`Mentetiq/theta`), RustonTun (`Mentetiq/rustontun`), Settings (`Mentetiq/ruston-settings`), Clock (`Mentetiq/clock-ruston`), Welcome (`Mentetiq/rustonos-welcome`) (+ the system: kernel, shell, Store).
 
 ## 4. Notes and licenses
 

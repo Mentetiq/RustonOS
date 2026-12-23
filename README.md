@@ -113,7 +113,26 @@ VBoxManage storageattach rustonos-alpha --storagectl SATA --port 0 --device 0 --
 VBoxManage startvm rustonos-alpha --type gui
 ```
 
-### Option C - run the shell in a browser
+### Option C - bootable USB stick
+
+You need the `rustonos-alpha.qcow2` image, `qemu-img` (from QEMU) and an 8 GB+ USB stick. **Everything on the stick is erased.**
+
+1. Convert the disk image to raw:
+   ```bash
+   qemu-img convert -f qcow2 -O raw distro/out/rustonos-alpha.qcow2 rustonos-alpha.img
+   ```
+2. Write it to the stick:
+   - **Windows:** [Rufus](https://rufus.ie) -> pick the `.img` -> **DD image mode** (not ISO mode), or [balenaEtcher](https://etcher.balena.io).
+   - **Linux/macOS:** check the device with `lsblk` first, then
+     ```bash
+     sudo dd if=rustonos-alpha.img of=/dev/sdX bs=4M status=progress conv=fsync
+     ```
+3. Boot the PC from the stick in **Legacy/BIOS (CSM)** mode - UEFI boot is not supported yet.
+4. Shut down from the power menu (**Shut down**), or run `sudo poweroff` in a terminal.
+
+There is no installer yet: the system runs from the stick and keeps your changes there. USB boot is the same BIOS image as the VM, so a stick that boots in QEMU will boot on real hardware as long as the kernel has the drivers.
+
+### Option D - run the shell in a browser
 
 ```bash
 npm ci
@@ -281,17 +300,32 @@ Even "it booted fine on my machine" is useful - use the **Alpha feedback** templ
 
 ## Roadmap
 
-- [x] Custom kernel with a bootable initramfs
-- [x] Bootable Debian-based alpha image with the RustonOS shell
-- [x] 73-app catalog with a local installer service
-- [x] Native Rust system daemon
-- [x] VirtualBox image support (SATA/AHCI, VMSVGA, VDI)
-- [x] Update checks and notifications for system packages
-- [ ] Disk installer and UEFI boot
+RustonOS is an alpha, not a finished OS. This is the honest state of each piece - no dates are promised.
+
+### Working in `rustonos-alpha`
+
+- [x] Custom Linux kernel (`6.18.68-rustonos`) with a bootable test initramfs
+- [x] Bootable Debian-based disk image (BIOS/MBR) with the RustonOS shell
+- [x] QEMU and VirtualBox images (`qcow2`, `vdi`), SATA/AHCI and VMSVGA support
+- [x] 73-app GitHub catalog with local install / launch services
+- [x] Native Rust system daemon (`rustonos-sysd`) and the WASM Clock
+- [x] Update checks, update notifications and a general notification centre
+- [x] Bootable USB instructions, NVMe / Intel / Realtek NIC / USB-storage drivers in the kernel
+
+### Next
+
+- [ ] Disk installer (partition a disk and copy the running system onto it)
+- [ ] UEFI boot (EFI system partition + GRUB EFI; the kernel already has EFI support)
+- [ ] Real package installation from Rustyard inside the image (needs the Rustyard CLI on the image)
+
+### Long term
+
 - [ ] Rust compositor and WebKitGTK shell host (replace Xorg + Chromium kiosk)
-- [ ] Real package installation from Rustyard inside the image
 - [ ] Signed updates, rollback and disk encryption
-- [ ] Drivers for real hardware (NVMe, Wi-Fi, NVIDIA)
+- [ ] Wi-Fi firmware, NVIDIA and other hardware-specific drivers
+- [ ] Full localization review by native speakers
+
+Everything in "Next" and "Long term" is real work that has not been done yet. If you want to help with one of them, open an issue first.
 
 ## Contributing
 
