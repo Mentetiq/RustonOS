@@ -283,10 +283,13 @@ class Handler(BaseHTTPRequestHandler):
         return origin if origin in ALLOWED_ORIGINS else None
 
     def _cors(self):
+        # Only origins from the fixed allowlist above are ever reflected -
+        # never "*" and never an arbitrary Origin header.
         origin = self._origin()
         if origin:
             self.send_header("Access-Control-Allow-Origin", origin)
             self.send_header("Vary", "Origin")
+        self.send_header("Cross-Origin-Resource-Policy", "same-site")
 
     def _json(self, code, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
@@ -320,6 +323,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Max-Age", "600")
         self.send_header("Content-Length", "0")
         self.end_headers()
+
 
     def _body(self):
         length = int(self.headers.get("Content-Length", "0"))

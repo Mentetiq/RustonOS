@@ -59,8 +59,9 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            mmdebstrap debian-archive-keyring fdisk e2fsprogs util-linux \
-            grub-pc-bin grub2-common qemu-utils zip ca-certificates
+            mmdebstrap debian-archive-keyring fdisk e2fsprogs util-linux dosfstools \
+            grub-pc-bin grub-efi-amd64-bin grub2-common mtools \
+            qemu-utils qemu-system-x86 ovmf zip ca-certificates
 
       - name: Build web shell
         run: |
@@ -80,6 +81,45 @@ jobs:
 
       - name: Build distribution image
         run: sudo -E bash distro/build.sh
+
+      - name: Boot smoke test (BIOS and UEFI)
+        run: |
+          set -euo pipefail
+          boot_test() {
+            name="$1"; shift
+            log="serial-$name.log"
+            rm -f "$log"
+            qemu-system-x86_64 -accel tcg,thread=multi -m 2048 -smp 2 -display none \
+              -serial "file:$log" -monitor none -no-reboot "$@" &
+            pid=$!
+            for _ in $(seq 1 96); do
+              if grep -q 'Reached target graphical.target' "$log" 2>/dev/null; then
+                kill "$pid" 2>/dev/null || true
+                wait "$pid" 2>/dev/null || true
+                echo "::notice::$name boot reached graphical.target"
+                return 0
+              fi
+              kill -0 "$pid" 2>/dev/null || break
+              sleep 5
+            done
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            echo "---- $name serial log (tail) ----"
+            tail -60 "$log" || true
+            return 1
+          }
+          boot_test bios \
+            -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio \
+            -netdev user,id=n0 -device virtio-net-pci,netdev=n0
+          code=/usr/share/OVMF/OVMF_CODE_4M.fd
+          vars=/usr/share/OVMF/OVMF_VARS_4M.fd
+          if [ ! -f "$code" ]; then code=/usr/share/OVMF/OVMF_CODE.fd; vars=/usr/share/OVMF/OVMF_VARS.fd; fi
+          cp "$vars" ovmf-vars.fd
+          boot_test uefi \
+            -drive if=pflash,format=raw,readonly=on,file="$code" \
+            -drive if=pflash,format=raw,file=ovmf-vars.fd \
+            -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=ide \
+            -netdev user,id=n0 -device e1000,netdev=n0
 
       - name: Upload distribution artifacts
         uses: actions/upload-artifact@v4

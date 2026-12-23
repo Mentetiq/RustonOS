@@ -4,6 +4,9 @@ dist/
 public/RustonOS.zip
 *.log
 .DS_Store
+# never commit local secrets
+.env
+.env.*
 
 # Артефакты сборки ядра и дистрибутива
 kernel/.work/
