@@ -90,7 +90,7 @@ export function Star() {
 }
 export function Crab() {
   return (
-    <svg width="27" height="24" viewBox="0 0 32 26" fill="currentColor">
+    <svg width="27" height="24" viewBox="-3 -1 38 28" fill="currentColor">
       <path d="M6 13Q7 6 16 6T26 13L31 17L31 21L26 17L29 23L26 23L22 18L23 24H20L18 19H14L12 24H9L10 18L6 23H3L6 17L1 21V17Z" />
       <path d="M9 13Q-2 11 3 1L5 6L10 4L7 9L11 10M23 13Q34 11 29 1L27 6L22 4L25 9L21 10" />
       <circle cx="12.5" cy="12" r="1.6" fill="#33252a" />

@@ -165,7 +165,9 @@ function NoticeCard({
   return (
     <article className={"notice tone-" + notice.tone + (compact ? " flat" : "")}>
       <div className="nHead">
-        <span className="nIcon">{notice.app ? <Icon id={notice.app} /> : <Crab />}</span>
+        <span className={"nIcon" + (notice.app ? "" : " own")}>
+          {notice.app ? <Icon id={notice.app} /> : <Crab />}
+        </span>
         <span className="nMeta">
           <b>{appName}</b>
           <time>{formatTime(new Date(notice.at), { hour: "2-digit", minute: "2-digit" })}</time>
