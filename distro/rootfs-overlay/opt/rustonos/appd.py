@@ -57,6 +57,9 @@ BY_ID = {}
 JOBS = {}
 JOBS_LOCK = threading.Lock()
 LOG_LOCK = threading.Lock()
+APT_TTL = 3600
+APT_CACHE = {"at": 0.0, "packages": [], "error": None}
+APT_LOCK = threading.Lock()
 
 
 def log(msg):
@@ -171,6 +174,77 @@ def run_job(job_id, entries, remove):
     log(f"job {job_id}: {'ok' if ok else 'failed'}")
 
 
+def apt_lists_ready():
+    """True when `apt-get update` has been run at least once on this system."""
+    try:
+        return any(not f.startswith("lock") for f in os.listdir("/var/lib/apt/lists"))
+    except OSError:
+        return False
+
+
+def apt_upgradable():
+    """Parse `apt list --upgradable` (cached for an hour)."""
+    now = time.time()
+    with APT_LOCK:
+        if now - APT_CACHE["at"] < APT_TTL:
+            return dict(APT_CACHE)
+    packages, error = [], None
+    try:
+        res = subprocess.run(
+            ["apt", "list", "--upgradable"], stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT, text=True, timeout=60,
+        )
+        for line in res.stdout.splitlines():
+            if "/" not in line or line.startswith("Listing"):
+                continue
+            # firefox-esr/stable 119.0 amd64 [upgradable from: 118.0]
+            head, _, rest = line.partition(" ")
+            name = head.split("/")[0]
+            version = rest.split()[0] if rest.strip() else ""
+            match = re.search(r"\[upgradable from: ([^\]]+)\]", line)
+            current = match.group(1) if match else ""
+            if SAFE.match(name):
+                packages.append({"name": name, "version": version, "current": current})
+    except Exception as exc:  # noqa: BLE001 - report the tool error to the UI
+        error = str(exc)
+    with APT_LOCK:
+        APT_CACHE.update(at=now, packages=packages, error=error)
+    return dict(APT_CACHE)
+
+
+def run_update_job(job_id, kind):
+    """Fixed commands only: 'refresh' = apt-get update, 'upgrade' = apt-get upgrade."""
+    lines = []
+    ok = True
+    with JOBS_LOCK:
+        JOBS[job_id]["state"] = "running"
+    env = dict(os.environ, DEBIAN_FRONTEND="noninteractive")
+    argv = ["apt-get", "update"] if kind == "refresh" else ["apt-get", "-y", "upgrade"]
+    lines.append("$ " + " ".join(argv))
+    log(f"job {job_id}: {' '.join(argv)}")
+    try:
+        res = subprocess.run(argv, env=env, stdout=subprocess.PIPE,
+                             stderr=subprocess.STDOUT, text=True, timeout=3600)
+        out = (res.stdout or "").strip()
+        lines.append(out[-6000:] if out else "(без вывода)")
+        ok = res.returncode == 0
+        if not ok:
+            lines.append(f"код возврата {res.returncode}")
+    except subprocess.TimeoutExpired:
+        lines.append("таймаут 60 мин")
+        ok = False
+    except OSError as exc:
+        lines.append(str(exc))
+        ok = False
+    if kind == "refresh":
+        with APT_LOCK:
+            APT_CACHE["at"] = 0.0
+    with JOBS_LOCK:
+        JOBS[job_id]["state"] = "done" if ok else "failed"
+        JOBS[job_id]["log"] = "\n".join(lines)
+    log(f"job {job_id}: {'ok' if ok else 'failed'}")
+
+
 def installed_map():
     state = {}
     try:
@@ -264,6 +338,25 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, CATALOG)
         if path == "/api/status":
             return self._json(200, {"installed": installed_map()})
+        if path == "/api/updates":
+            if apt_lists_ready():
+                data = apt_upgradable()
+                apt = {"ready": True, "packages": data["packages"],
+                       "error": data["error"], "checked_at": int(data["at"])}
+            else:
+                apt = {"ready": False, "packages": [], "error": "lists-missing",
+                       "checked_at": None}
+            installed = installed_map()
+            managed = [
+                a["id"] for a in CATALOG.get("apps", [])
+                if (a.get("recipe") or {}).get("kind") == "rustyard" and installed.get(a["id"])
+            ]
+            return self._json(200, {
+                "apt": apt,
+                "catalog": {"version": CATALOG.get("version"),
+                            "date": CATALOG.get("date"), "apps": len(BY_ID)},
+                "managed": managed,
+            })
         if path.startswith("/api/jobs/"):
             jid = path[len("/api/jobs/"):]
             with JOBS_LOCK:
@@ -275,12 +368,21 @@ class Handler(BaseHTTPRequestHandler):
         if not self._allowed():
             return self._json(403, {"error": "forbidden"})
         path = urlparse(self.path).path
-        if path not in ("/api/install", "/api/remove", "/api/launch"):
+        if path not in ("/api/install", "/api/remove", "/api/launch",
+                        "/api/updates/refresh", "/api/upgrade"):
             return self._json(404, {"error": "not found"})
         try:
             data = self._body()
         except (ValueError, json.JSONDecodeError):
             return self._json(400, {"error": "bad json"})
+        if path in ("/api/updates/refresh", "/api/upgrade"):
+            kind = "refresh" if path.endswith("refresh") else "upgrade"
+            jid = uuid.uuid4().hex[:12]
+            with JOBS_LOCK:
+                JOBS[jid] = {"id": jid, "action": kind, "ids": [],
+                             "state": "queued", "log": ""}
+            threading.Thread(target=run_update_job, args=(jid, kind), daemon=True).start()
+            return self._json(202, {"job": jid, "state": "queued"})
         if path == "/api/launch":
             app_id = data.get("id")
             if not isinstance(app_id, str) or not SAFE.match(app_id) or app_id not in LAUNCH:

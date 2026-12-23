@@ -35,6 +35,8 @@ import {
   Moon,
   RotateCcw,
   PowerOff,
+  ArrowUpCircle,
+  CheckCircle2,
 } from "lucide-react";
 import { Icon, Star, Crab, type Id } from "./icons";
 import { Content } from "./apps";
@@ -63,6 +65,7 @@ import { CLOCK_ATTENTION_EVENT, ensureClockRuntime } from "./clock/runtime";
 import "./shell.css";
 import { NowContext } from "./now";
 import { formatUptime, gbFromKb, powerAction, useSystemInfo, type PowerAction } from "./system";
+import { useUpdates } from "./updates";
 
 const keywords: Partial<Record<Id, string>> = {
   files: "файлы документы проводник",
@@ -472,6 +475,7 @@ function Shell({
     EMBEDDED_IDS.has(id) ||
     (CATALOG_IDS.includes(id) && installed.includes(id));
   const { info: sysInfo, source: sysSource } = useSystemInfo(4000);
+  const updates = useUpdates();
 
   const doLock = useCallback(() => {
     panelSet("");
@@ -499,6 +503,17 @@ function Shell({
     },
     [opt.ui.notifications],
   );
+
+  // Announce available package updates once per count (toast + bell + badge).
+  const lastUpdateNotice = useRef(-1);
+  useEffect(() => {
+    if (updates.source !== "native") return;
+    const n = updates.info.packages.length;
+    if (n > 0 && lastUpdateNotice.current !== n) {
+      lastUpdateNotice.current = n;
+      notify(t("Доступны обновления: {n}", { n }));
+    }
+  }, [updates.source, updates.info.packages.length, notify, t]);
 
   const doPower = useCallback(
     async (action: PowerAction) => {
@@ -1655,6 +1670,22 @@ function Shell({
                           <span>{opt.volume}%</span>
                         </label>
                       </div>
+                      <button
+                        className="quickUpdateRow"
+                        onClick={() => {
+                          localStorage.setItem("rustyard-tab", "updates");
+                          open("rustyard");
+                          panelSet("");
+                        }}
+                      >
+                        <ArrowUpCircle size={17} />
+                        <span>{t("Обновления")}</span>
+                        {updates.info.packages.length > 0 ? (
+                          <b className="quickBadge">{updates.info.packages.length}</b>
+                        ) : updates.source === "native" ? (
+                          <CheckCircle2 size={15} className="quickOk" />
+                        ) : null}
+                      </button>
                       <div className="quickGrid">
                         <button
                           className={!opt.light ? "on" : ""}

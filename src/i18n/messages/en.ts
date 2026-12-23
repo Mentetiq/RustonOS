@@ -247,6 +247,21 @@ const enCore: Record<string, string> = {
   "Запущено": "Launched",
   "Не удалось запустить приложение.": "Could not launch the application.",
   "Ранняя альфа: возможны баги и недоработки": "Early alpha: expect bugs and rough edges",
+  "Обновления": "Updates",
+  "Доступны обновления: {n}": "{n} updates available",
+  "Проверить обновления": "Check for updates",
+  "Обновить всё": "Update all",
+  "Обновления системы": "System updates",
+  "Система обновлена": "System is up to date",
+  "Проверяю обновления…": "Checking for updates…",
+  "Сервис обновлений недоступен": "Update service is offline",
+  "Сначала проверьте обновления": "Check for updates first",
+  "Управляется Rustyard": "Managed by Rustyard",
+  "Обновления приложений Rustyard ставятся через сам Rustyard.": "Rustyard app updates are installed through Rustyard itself.",
+  "Пакетов к обновлению: {n}": "Packages to update: {n}",
+  "Есть ошибки": "Failed",
+  "Выполняется…": "Running…",
+  "Список RustonOS · 73": "RustonOS list · 73",
 };
 
 const en: Record<string, string> = { ...enCore, ...enApps };

@@ -193,6 +193,21 @@
   "Запущено": "Iniciada",
   "Не удалось запустить приложение.": "No se pudo iniciar la aplicación.",
   "Ранняя альфа: возможны баги и недоработки": "Alfa temprana: puede haber errores y carencias",
+  "Обновления": "Actualizaciones",
+  "Доступны обновления: {n}": "{n} actualizaciones disponibles",
+  "Проверить обновления": "Buscar actualizaciones",
+  "Обновить всё": "Actualizar todo",
+  "Обновления системы": "Actualizaciones del sistema",
+  "Система обновлена": "El sistema está actualizado",
+  "Проверяю обновления…": "Buscando actualizaciones…",
+  "Сервис обновлений недоступен": "El servicio de actualizaciones no está disponible",
+  "Сначала проверьте обновления": "Busca actualizaciones primero",
+  "Управляется Rustyard": "Gestionado por Rustyard",
+  "Обновления приложений Rustyard ставятся через сам Rustyard.": "Las actualizaciones de las apps de Rustyard se instalan desde Rustyard.",
+  "Пакетов к обновлению: {n}": "Paquetes por actualizar: {n}",
+  "Есть ошибки": "Falló",
+  "Выполняется…": "Ejecutando…",
+  "Список RustonOS · 73": "Lista de RustonOS · 73",
 };
 
 export default es;

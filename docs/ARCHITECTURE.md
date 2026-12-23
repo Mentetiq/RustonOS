@@ -64,10 +64,14 @@ flowchart TB
 | Service | Port | Implementation | Endpoints |
 |---|---|---|---|
 | `rustonos-web` | 8080 | `python3 -m http.server` | the built shell (`/opt/rustonos`) |
-| `rustonos-appd` | 8081 | `distro/rootfs-overlay/opt/rustonos/appd.py` (stdlib only) | `GET /api/health`, `/api/apps`, `/api/status`, `/api/jobs/<id>`; `POST /api/install`, `/api/remove`, `/api/launch` |
+| `rustonos-appd` | 8081 | `distro/rootfs-overlay/opt/rustonos/appd.py` (stdlib only) | `GET /api/health`, `/api/apps`, `/api/status`, `/api/updates`, `/api/jobs/<id>`; `POST /api/install`, `/api/remove`, `/api/launch`, `/api/updates/refresh`, `/api/upgrade` |
 | `rustonos-sysd` | 8082 | `crates/sysd` (Rust, no crates) | `GET /api/health`, `/api/system`; `POST /api/power` |
 
 Both services bind to `127.0.0.1`, require a loopback `Host`, reject foreign `Origin`s and answer CORS preflight only for the local shell origins.
+
+### Updates
+
+`GET /api/updates` parses `apt list --upgradable` (cached for an hour) and returns the packages, the catalog version and the installed Rustyard-managed apps. The shell polls it (every six hours in `App.tsx`, every ten minutes in the Store) and raises a toast, a bell entry and a quick-settings badge when packages are waiting. `POST /api/updates/refresh` runs `apt-get update`; `POST /api/upgrade` runs `apt-get -y upgrade` - both as background jobs with a log at `GET /api/jobs/<id>`. No client input reaches the command line. Rustyard-managed apps are updated by Rustyard itself, not by this service.
 
 ### Shell (`src/`)
 

@@ -193,6 +193,21 @@
   "Запущено": "Başlatıldı",
   "Не удалось запустить приложение.": "Uygulama başlatılamadı.",
   "Ранняя альфа: возможны баги и недоработки": "Erken alfa: hatalar ve eksikler olabilir",
+  "Обновления": "Güncellemeler",
+  "Доступны обновления: {n}": "{n} güncelleme mevcut",
+  "Проверить обновления": "Güncellemeleri denetle",
+  "Обновить всё": "Tümünü güncelle",
+  "Обновления системы": "Sistem güncellemeleri",
+  "Система обновлена": "Sistem güncel",
+  "Проверяю обновления…": "Güncellemeler denetleniyor…",
+  "Сервис обновлений недоступен": "Güncelleme hizmeti kullanılamıyor",
+  "Сначала проверьте обновления": "Önce güncellemeleri denetleyin",
+  "Управляется Rustyard": "Rustyard tarafından yönetilir",
+  "Обновления приложений Rustyard ставятся через сам Rustyard.": "Rustyard uygulamalarının güncellemeleri Rustyard üzerinden kurulur.",
+  "Пакетов к обновлению: {n}": "Güncellenecek paketler: {n}",
+  "Есть ошибки": "Başarısız",
+  "Выполняется…": "Çalışıyor…",
+  "Список RustonOS · 73": "RustonOS listesi · 73",
 };
 
 export default tr;

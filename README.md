@@ -142,6 +142,7 @@ The catalog lives in [`apps/catalog.json`](apps/catalog.json) and is documented 
 - **45 entries** have an automated install recipe (`apt`, `cargo` or `rustyard`) served by `rustonos-appd`.
 - **Libraries, references and servers** are marked as such and never installed as windows.
 - The Store tab **"RustonOS list · 73"** shows every entry with search, category filters, install status and an install / remove button when the local service is available.
+- The Store tab **"Updates"** lists available Debian package updates, can refresh the package lists or upgrade everything, and shows the job log. The shell checks for updates in the background and announces them with a toast, a bell entry and a badge in quick settings.
 
 ## Architecture
 
@@ -278,6 +279,7 @@ Even "it booted fine on my machine" is useful - use the **Alpha feedback** templ
 - [x] 73-app catalog with a local installer service
 - [x] Native Rust system daemon
 - [x] VirtualBox image support (SATA/AHCI, VMSVGA, VDI)
+- [x] Update checks and notifications for system packages
 - [ ] Disk installer and UEFI boot
 - [ ] Rust compositor and WebKitGTK shell host (replace Xorg + Chromium kiosk)
 - [ ] Real package installation from Rustyard inside the image

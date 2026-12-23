@@ -36,6 +36,7 @@ import {
 import { RY_FALLBACK_DETAILS } from "./rustyardFallback";
 import { useI18n } from "./i18n";
 import UpstreamCatalog from "./upstreamCatalog";
+import { UpdatesPanel, useUpdates } from "./updates";
 
 type OsFilter = RyOs | "all";
 
@@ -404,10 +405,20 @@ function AppCard({
   );
 }
 
+type StoreTab = "catalog" | "mine" | "list" | "updates";
+
+/** The quick settings can ask the Store to open directly on a tab. */
+function initialTab(): StoreTab {
+  const wanted = localStorage.getItem("rustyard-tab");
+  localStorage.removeItem("rustyard-tab");
+  return wanted === "updates" || wanted === "list" || wanted === "mine" ? wanted : "catalog";
+}
+
 export default function StoreApp() {
   const { open, notify } = useOS();
   const { t } = useI18n();
-  const [tab, setTab] = useState<"catalog" | "mine" | "list">("catalog");
+  const [tab, setTab] = useState<StoreTab>(initialTab);
+  const updates = useUpdates(10 * 60 * 1000);
   const [q, setQ] = useState("");
   const [dq, setDq] = useState("");
   const [os, setOs] = useState<OsFilter>(detectOs);
@@ -529,7 +540,14 @@ export default function StoreApp() {
               className={tab === "list" ? "selected" : ""}
               onClick={() => setTab("list")}
             >
-              Список RustonOS · 73
+              {t("Список RustonOS · 73")}
+            </button>
+            <button
+              className={tab === "updates" ? "selected" : ""}
+              onClick={() => setTab("updates")}
+            >
+              {t("Обновления")}
+              {updates.info.packages.length > 0 && <em className="tabDot" />}
             </button>
             <div className="grow" />
             <a className="ry-link" href={RY_SITE} target="_blank" rel="noreferrer">
@@ -697,6 +715,8 @@ export default function StoreApp() {
           )}
 
           {tab === "list" && <UpstreamCatalog />}
+
+          {tab === "updates" && <UpdatesPanel updates={updates} />}
 
           {tab === "mine" && (
             <>
