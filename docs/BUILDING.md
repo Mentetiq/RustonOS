@@ -88,6 +88,7 @@ Windows launchers: `distro/run-vm.cmd` (QEMU, WHPX with TCG fallback) and `distr
 
 ## CI
 
+- **Checks** (`checks.yml`) - on every push/PR: `tsc --noEmit`, strict i18n check, shell build, `cargo test -p rustonos-clock-core -p rustonos-sysd`.
 - **Kernel** (`kernel.yml`) - builds the kernel on `ubuntu-24.04`, uploads `rustonos-kernel`.
 - **Distro** (`distro.yml`) - manual; downloads the latest kernel artifact, builds the shell and both disk images, uploads `rustonos-alpha`.
 

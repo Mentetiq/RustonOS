@@ -254,10 +254,11 @@ RustonOS/
 
 | Workflow | Trigger | Output |
 |---|---|---|
+| **Checks** | every push and pull request | typecheck, strict i18n check, shell build, Rust unit tests |
 | **Kernel** | push touching `kernel/`, or manual | `rustonos-kernel`: `bzImage`, initramfs, config, System.map, checksums |
 | **Distro** | manual | `rustonos-alpha`: `rustonos-alpha.qcow2`, `rustonos-alpha.vdi`, `SHA256SUMS`, `BUILD-INFO` |
 
-Both run on `ubuntu-24.04`. The Distro workflow picks the latest successful Kernel artifact, which is why a kernel change is released by running Distro afterwards.
+All run on `ubuntu-24.04`. The Distro workflow picks the latest successful Kernel artifact, which is why a kernel change is released by running Distro afterwards.
 
 ## Help test the alpha
 
