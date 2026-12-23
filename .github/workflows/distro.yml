@@ -85,6 +85,7 @@ jobs:
       - name: Boot smoke test (BIOS and UEFI)
         run: |
           set -euo pipefail
+          sudo chmod -R a+rX distro/out
           boot_test() {
             name="$1"; shift
             log="serial-$name.log"
