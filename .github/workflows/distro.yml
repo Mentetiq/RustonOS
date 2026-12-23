@@ -110,7 +110,7 @@ jobs:
             return 1
           }
           boot_test bios \
-            -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio \
+            -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio,snapshot=on \
             -netdev user,id=n0 -device virtio-net-pci,netdev=n0
           code=/usr/share/OVMF/OVMF_CODE_4M.fd
           vars=/usr/share/OVMF/OVMF_VARS_4M.fd
@@ -119,7 +119,7 @@ jobs:
           boot_test uefi \
             -drive if=pflash,format=raw,readonly=on,file="$code" \
             -drive if=pflash,format=raw,file=ovmf-vars.fd \
-            -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=ide \
+            -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=ide,snapshot=on \
             -netdev user,id=n0 -device e1000,netdev=n0
 
       - name: Upload distribution artifacts
