@@ -22,7 +22,7 @@
 ---
 
 > [!WARNING]
-> **This is only an alpha (`rustonos-alpha`).** Expect a lot of bugs, missing features and rough edges - many things simply do not work yet. There is no disk installer and no UEFI boot, the image targets virtual machines (QEMU and VirtualBox), and data on the disk is not encrypted.
+> **This is only an alpha (`rustonos-alpha`).** Expect a lot of bugs, missing features and rough edges - many things simply do not work yet. There is no disk installer yet, the image targets virtual machines (QEMU and VirtualBox) or a USB stick, and data on the disk is not encrypted.
 >
 > **Test it in a virtual machine or on an old spare computer first** - do not put it on a machine you rely on. Comments about shortcomings, problems and ideas are very welcome: open an issue with the bug/feedback templates or write in the discussions.
 
@@ -31,7 +31,7 @@
 RustonOS is a small desktop OS assembled from three layers that belong together:
 
 - **A custom Linux kernel** (`kernel/`) - Linux 6.18.68 LTS for x86_64, configured from `tinyconfig` plus a hand-picked set of options: virtio, SATA/AHCI, VMSVGA, bochs DRM, USB HID, ext4, systemd-required primitives. No modules, no debug info, localversion `-rustonos`.
-- **A bootable disk image** (`distro/`) - Debian 12 bookworm minbase, systemd, Xorg (fbdev), openbox and Chromium in kiosk mode, booted by GRUB (BIOS/MBR) on our kernel. Published as `rustonos-alpha.qcow2` (QEMU) and `rustonos-alpha.vdi` (VirtualBox).
+- **A bootable disk image** (`distro/`) - Debian 12 bookworm minbase, systemd, Xorg (fbdev), openbox and Chromium in kiosk mode, booted by GRUB on BIOS/MBR or UEFI on our kernel. Published as `rustonos-alpha.qcow2` (QEMU) and `rustonos-alpha.vdi` (VirtualBox).
 - **The RustonOS shell** (`src/`) - a React 19 + TypeScript desktop (windows, dock, launcher, quick settings, lock screen) that runs inside the kiosk browser, with 11 UI languages and a real app catalog of 73 GitHub projects.
 
 Around that shell run two local services: **`rustonos-sysd`**, a dependency-free Rust daemon that reads `/proc` and performs allowlisted power actions, and **`rustonos-appd`**, a loopback-only installer API over the embedded app catalog.
@@ -127,10 +127,10 @@ You need the `rustonos-alpha.qcow2` image, `qemu-img` (from QEMU) and an 8 GB+ U
      ```bash
      sudo dd if=rustonos-alpha.img of=/dev/sdX bs=4M status=progress conv=fsync
      ```
-3. Boot the PC from the stick in **Legacy/BIOS (CSM)** mode - UEFI boot is not supported yet.
+3. Boot the PC from the stick - both Legacy/BIOS and UEFI work (pick the stick in the boot menu).
 4. Shut down from the power menu (**Shut down**), or run `sudo poweroff` in a terminal.
 
-There is no installer yet: the system runs from the stick and keeps your changes there. USB boot is the same BIOS image as the VM, so a stick that boots in QEMU will boot on real hardware as long as the kernel has the drivers.
+There is no installer yet: the system runs from the stick and keeps your changes there. The stick boots the same image as the VM; on real hardware the drivers in the kernel decide what works.
 
 ### Option D - run the shell in a browser
 
@@ -143,7 +143,7 @@ Open the URL Vite prints. This is the full desktop shell; native services are si
 
 ### First boot
 
-1. GRUB starts RustonOS automatically (BIOS/MBR).
+1. GRUB starts RustonOS automatically (BIOS/MBR or UEFI).
 2. The `ruston` user is logged in on `tty1` and Chromium opens the shell full-screen.
 3. The **Welcome** wizard asks for language, apps and theme. Settings, Rustyfiles and Rustyard are locked to always install.
 4. Nothing is written to the disk until you press **Enter RustonOS**.
@@ -283,7 +283,7 @@ RustonOS/
 |---|---|---|
 | **Checks** | every push and pull request | typecheck, strict i18n check, shell build, Rust unit tests |
 | **Kernel** | push touching `kernel/`, or manual | `rustonos-kernel`: `bzImage`, initramfs, config, System.map, checksums |
-| **Distro** | manual | `rustonos-alpha`: `rustonos-alpha.qcow2`, `rustonos-alpha.vdi`, `SHA256SUMS`, `BUILD-INFO` |
+| **Distro** | manual | `rustonos-alpha`: `rustonos-alpha.qcow2`, `rustonos-alpha.vdi`, `SHA256SUMS`, `BUILD-INFO` - after a BIOS **and** UEFI boot smoke test |
 
 All run on `ubuntu-24.04`. The Distro workflow picks the latest successful Kernel artifact, which is why a kernel change is released by running Distro afterwards.
 
@@ -305,7 +305,7 @@ RustonOS is an alpha, not a finished OS. This is the honest state of each piece 
 ### Working in `rustonos-alpha`
 
 - [x] Custom Linux kernel (`6.18.68-rustonos`) with a bootable test initramfs
-- [x] Bootable Debian-based disk image (BIOS/MBR) with the RustonOS shell
+- [x] Bootable Debian-based disk image with the RustonOS shell (BIOS/MBR and UEFI)
 - [x] QEMU and VirtualBox images (`qcow2`, `vdi`), SATA/AHCI and VMSVGA support
 - [x] 73-app GitHub catalog with local install / launch services
 - [x] Native Rust system daemon (`rustonos-sysd`) and the WASM Clock
@@ -315,7 +315,7 @@ RustonOS is an alpha, not a finished OS. This is the honest state of each piece 
 ### Next
 
 - [ ] Disk installer (partition a disk and copy the running system onto it)
-- [ ] UEFI boot (EFI system partition + GRUB EFI; the kernel already has EFI support)
+- [x] UEFI boot (EFI system partition + GRUB EFI), verified by a CI boot smoke test
 - [ ] Real package installation from Rustyard inside the image (needs the Rustyard CLI on the image)
 
 ### Long term

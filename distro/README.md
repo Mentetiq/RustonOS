@@ -1,6 +1,6 @@
 # RustonOS alpha - the distribution (QEMU and VirtualBox images)
 
-The first alpha disk image of RustonOS: it boots through GRUB (BIOS/MBR), starts our `6.18.68-rustonos` kernel and automatically opens the **RustonOS web shell** (the built `dist/` from the repository root) full screen - the same look as the HTML prototype: wallpaper, top bar, dock, Qwark, Rustyard Store and the rest of the apps.
+The first alpha disk image of RustonOS: it boots through GRUB (BIOS/MBR or UEFI), starts our `6.18.68-rustonos` kernel and automatically opens the **RustonOS web shell** (the built `dist/` from the repository root) full screen - the same look as the HTML prototype: wallpaper, top bar, dock, Qwark, Rustyard Store and the rest of the apps.
 
 ![RustonOS alpha desktop](screenshot-desktop.png)
 
@@ -52,7 +52,7 @@ In QEMU, `ruston` logs into the graphical session automatically. Its password is
 
 1. `qemu-img convert -f qcow2 -O raw distro/out/rustonos-alpha.qcow2 rustonos-alpha.img` (about 4 GB).
 2. Write it to an 8 GB+ stick: **Rufus** in DD mode or **balenaEtcher** on Windows, or `sudo dd if=rustonos-alpha.img of=/dev/sdX bs=4M status=progress conv=fsync` on Linux/macOS (check `/dev/sdX` with `lsblk`!).
-3. Boot the PC from the stick in Legacy/BIOS (CSM) mode. UEFI is not supported yet.
+3. Boot the PC from the stick in Legacy/BIOS or UEFI mode.
 
 The stick is fully erased, and the alpha has no installer: it runs from the stick and keeps changes on it. Shut down through the power menu or with `sudo poweroff`.
 
@@ -83,7 +83,7 @@ Without `-serial stdio` (in the background) serial can go to a file or TCP. For 
 
 ## Alpha limitations
 
-- BIOS/MBR only (UEFI boot and an ISO image come later).
+- GRUB boots on both BIOS/MBR and UEFI (EFI system partition); there is no ISO image yet.
 - Virtualization targets: QEMU (virtio-blk/net, VGA std) and VirtualBox (SATA/AHCI, VMSVGA, PS/2). The kernel also has NVMe, Intel/Realtek NICs and USB storage for real PCs; Wi-Fi firmware and NVIDIA GPUs are not included.
 - Chromium runs with `--disable-gpu` (software rendering) and its normal sandbox (needs `CONFIG_USER_NS=y` in the kernel).
 - Networking is set up for QEMU user-net / VirtualBox NAT: DHCP + DNS from the virtual network.
