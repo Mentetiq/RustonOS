@@ -94,7 +94,8 @@ jobs:
               -serial "file:$log" -monitor none -no-reboot "$@" &
             pid=$!
             for _ in $(seq 1 96); do
-              if grep -q 'Reached target graphical.target' "$log" 2>/dev/null; then
+              # systemd colorizes the log, so match only the unit name.
+              if grep -q 'graphical.target' "$log" 2>/dev/null; then
                 kill "$pid" 2>/dev/null || true
                 wait "$pid" 2>/dev/null || true
                 echo "::notice::$name boot reached graphical.target"
