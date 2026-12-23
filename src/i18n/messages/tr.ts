@@ -210,6 +210,20 @@
   "Список RustonOS · 73": "RustonOS listesi · 73",
   "Очистить все": "Tümünü temizle",
   "Звук уведомлений": "Bildirim sesi",
+  "Сообщение": "Mesaj",
+  "Новое сообщение": "Yeni mesaj",
+  "Так выглядит уведомление о сообщении.": "Mesaj bildirimi böyle görünür.",
+  "Звонок": "Arama",
+  "Входящий звонок": "Gelen arama",
+  "Принять": "Yanıtla",
+  "Отклонить": "Reddet",
+  "Будильник": "Alarm",
+  "Пора вставать": "Kalkma zamanı",
+  "Сообщения": "Mesajlar",
+  "Звонки": "Aramalar",
+  "Загрузки": "İndirmeler",
+  "Ошибки": "Hatalar",
+  "Проверить": "Önizleme",
 };
 
 export default tr;

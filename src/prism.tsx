@@ -196,7 +196,11 @@ export default function PrismApp() {
         type,
       });
       downloadBlob(name, blob);
-      notify(t("Скачано: {name} · {size}", { name, size: fmtSize(received) }));
+      notify(t("Скачано: {name} · {size}", { name, size: fmtSize(received) }), {
+        app: "prism",
+        category: "download",
+        tone: "download",
+      });
     } catch (e) {
       if (!mounted.current) return;
       const cur = ctl.current[item.id];
@@ -212,7 +216,11 @@ export default function PrismApp() {
           speed: 0,
           error: (e as Error)?.message || t("Ошибка сети"),
         });
-        notify(t("Не удалось скачать: {name}", { name: item.name }));
+        notify(t("Не удалось скачать: {name}", { name: item.name }), {
+          app: "prism",
+          category: "error",
+          tone: "error",
+        });
       }
     }
   }

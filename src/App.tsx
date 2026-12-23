@@ -38,6 +38,9 @@ import {
   PowerOff,
   ArrowUpCircle,
   CheckCircle2,
+  MessageSquare,
+  Phone,
+  BellRing,
 } from "lucide-react";
 import { Icon, Star, Crab, type Id } from "./icons";
 import { Content } from "./apps";
@@ -65,7 +68,13 @@ import Welcome from "./onboarding/Welcome";
 import { CLOCK_ATTENTION_EVENT, ensureClockRuntime } from "./clock/runtime";
 import "./shell.css";
 import { NowContext } from "./now";
-import { playNoticeSound, unlockAudio, type SoundKind } from "./sound";
+import {
+  playNoticeSound,
+  startRingtone,
+  stopRingtone,
+  unlockAudio,
+  type SoundKind,
+} from "./sound";
 import { formatUptime, gbFromKb, powerAction, useSystemInfo, type PowerAction } from "./system";
 import { useUpdates } from "./updates";
 
@@ -127,7 +136,15 @@ export function saved<T>(
 export type Doc = { name: string; text: string; trash?: boolean };
 
 /** A notification entry: what the toast shows and the bell panel keeps. */
-export type NoticeAction = { label: string; app: Id; tab?: string };
+export type NoticeCategory =
+  | "system"
+  | "message"
+  | "call"
+  | "alarm"
+  | "download"
+  | "update"
+  | "error";
+export type NoticeAction = { label: string; app?: Id; tab?: string };
 export type Notice = {
   id: string;
   /** App the notification came from (icon); null means RustonOS itself. */
@@ -136,13 +153,28 @@ export type Notice = {
   body: string;
   at: number;
   tone: SoundKind;
-  action?: NoticeAction;
+  category: NoticeCategory;
+  /** Persistent: no auto-hide (calls, alarms). */
+  sticky?: boolean;
+  actions?: NoticeAction[];
 };
 export type NotifyOptions = {
   app?: Id;
   title?: string;
   tone?: SoundKind;
-  action?: NoticeAction;
+  category?: NoticeCategory;
+  sticky?: boolean;
+  actions?: NoticeAction[];
+};
+
+const CATEGORY_LABEL: Record<NoticeCategory, string> = {
+  system: "Система",
+  message: "Сообщения",
+  call: "Звонки",
+  alarm: "Будильник",
+  download: "Загрузки",
+  update: "Обновления",
+  error: "Ошибки",
 };
 
 function NoticeCard({
@@ -157,7 +189,7 @@ function NoticeCard({
   compact?: boolean;
   hidden?: boolean;
   onClose?: () => void;
-  onAction?: () => void;
+  onAction?: (action: NoticeAction) => void;
   progress?: number;
 }) {
   const { t, formatTime, appNames } = useI18n();
@@ -185,10 +217,19 @@ function NoticeCard({
       </div>
       <div className="nTitle">{hidden ? t("Новое уведомление") : notice.title}</div>
       {!hidden && notice.body && <p>{notice.body}</p>}
-      {notice.action && onAction && (
-        <button type="button" className="nAction" onClick={onAction}>
-          {notice.action.label}
-        </button>
+      {!hidden && notice.actions && notice.actions.length > 0 && onAction && (
+        <div className="nActions">
+          {notice.actions.map((action, i) => (
+            <button
+              key={action.label + i}
+              type="button"
+              className={"nAction" + (i > 0 ? " ghost" : "")}
+              onClick={() => onAction(action)}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
       )}
       {progress !== undefined && (
         <span className="nProgress" style={{ animationDuration: `${progress}s` }} />
@@ -218,7 +259,7 @@ type OS = {
   update: (d: Doc[]) => void;
   opt: Options;
   change: (o: Partial<Options>) => void;
-  notify: (s: string) => void;
+  notify: (s: string, opts?: NotifyOptions) => void;
   run: Id[];
   close: (id: Id) => void;
   installed: Id[];
@@ -535,10 +576,12 @@ function Shell({
               body: "",
               at: Date.now(),
               tone: "info",
+              category: "system",
             },
           ],
     ),
     [toasts, setToasts] = useState<Notice[]>([]),
+    [bellFilter, setBellFilter] = useState<"all" | NoticeCategory>("all"),
     [tbOpen, setTbOpen] = useState(false),
     [trayOpen, setTrayOpen] = useState(false),
     [privateMode, setPrivateMode] = useState(false),
@@ -601,7 +644,9 @@ function Shell({
         body: opts.title ? s : "",
         at: Date.now(),
         tone: opts.tone ?? "info",
-        ...(opts.action ? { action: opts.action } : {}),
+        category: opts.category ?? "system",
+        ...(opts.sticky ? { sticky: true } : {}),
+        ...(opts.actions?.length ? { actions: opts.actions } : {}),
       };
       setNotices((list) => [notice, ...list].slice(0, 40));
       const dnd =
@@ -609,8 +654,12 @@ function Shell({
         (n.dndSchedule && inTimeRange(new Date(), n.dndStart, n.dndEnd)) ||
         (n.fullscreenDnd && !!document.fullscreenElement);
       if (!n.toasts || dnd) return;
-      if (n.sound) playNoticeSound(opt.volume / 100, notice.tone);
+      // Calls and alarms are looped by the ringtone effect, not played once.
+      if (n.sound && notice.category !== "call" && notice.category !== "alarm") {
+        playNoticeSound(opt.volume / 100, notice.tone);
+      }
       setToasts((list) => [notice, ...list].slice(0, 3));
+      if (notice.sticky) return;
       window.clearTimeout(toastTimers.current[notice.id]);
       toastTimers.current[notice.id] = window.setTimeout(
         () => dismissToast(notice.id),
@@ -619,6 +668,47 @@ function Shell({
     },
     [dismissToast, opt.ui.notifications, opt.volume],
   );
+
+  // Loop the ringtone while a call or alarm card is on screen.
+  const looping = toasts.find((n) => n.category === "call") ?? toasts.find((n) => n.category === "alarm");
+  const loopingId = looping?.id;
+  const loopingKind = looping?.category;
+  useEffect(() => {
+    if (!loopingId || !opt.ui.notifications.sound) {
+      stopRingtone();
+      return;
+    }
+    startRingtone(opt.volume / 100, loopingKind === "alarm" ? "alarm" : "call");
+    return () => stopRingtone();
+  }, [loopingId, loopingKind, opt.ui.notifications.sound, opt.volume]);
+
+  function demoNotice(kind: "message" | "call" | "alarm") {
+    if (kind === "message") {
+      notify(t("Так выглядит уведомление о сообщении."), {
+        app: "qwark",
+        title: t("Новое сообщение"),
+        category: "message",
+        tone: "message",
+      });
+    } else if (kind === "call") {
+      notify("RustonOS", {
+        title: t("Входящий звонок"),
+        category: "call",
+        tone: "call",
+        sticky: true,
+        actions: [{ label: t("Принять") }, { label: t("Отклонить") }],
+      });
+    } else {
+      notify(t("Пора вставать"), {
+        app: "clock",
+        title: t("Будильник"),
+        category: "alarm",
+        tone: "alarm",
+        sticky: true,
+        actions: [{ label: t("Открыть"), app: "clock" }],
+      });
+    }
+  }
 
   // Chromium only allows audio after a user gesture: unlock on the first one.
   useEffect(() => {
@@ -641,7 +731,8 @@ function Shell({
       notify(t("Пакетов к обновлению: {n}", { n }), {
         app: "rustyard",
         title: t("Обновления системы"),
-        action: { label: t("Открыть"), app: "rustyard", tab: "updates" },
+        category: "update",
+        actions: [{ label: t("Открыть"), app: "rustyard", tab: "updates" }],
       });
     }
   }, [updates.source, updates.info.packages.length, notify, t]);
@@ -768,7 +859,17 @@ function Shell({
   };
 
   useEffect(() => {
-    const onClockAttention = () => openClockAttention.current();
+    const onClockAttention = () => {
+      openClockAttention.current();
+      // The Clock rings itself; this entry only surfaces the event in the
+      // notification centre with a shortcut to the app (no doubled audio).
+      notify(t("Пора вставать"), {
+        app: "clock",
+        title: t("Будильник"),
+        category: "system",
+        actions: [{ label: t("Открыть"), app: "clock" }],
+      });
+    };
     window.addEventListener(CLOCK_ATTENTION_EVENT, onClockAttention);
     // Boot the background engine (and pass the current locale) once the shell
     // is mounted. The listener is attached first so startup rings are not lost.
@@ -776,7 +877,7 @@ function Shell({
       // ClockApp shows a retry state if the WASM module cannot be loaded.
     });
     return () => window.removeEventListener(CLOCK_ATTENTION_EVENT, onClockAttention);
-  }, [locale]);
+  }, [locale, notify, t]);
 
   useEffect(() => {
     const tmr = setInterval(() => tick(new Date()), 1000);
@@ -939,6 +1040,7 @@ function Shell({
   const drag = useRef({ x: 0, y: 0 });
   const match = (s: string) => s.toLowerCase().includes(query.toLowerCase());
   const launcherApps = CATALOG_IDS.filter((id) => installed.includes(id));
+  const bellList = bellFilter === "all" ? notices : notices.filter((n) => n.category === bellFilter);
   const searchableIds = Array.from(new Set([...CATALOG_IDS, "search", "zip"]));
   const results = searchableIds.filter(
     (id) =>
@@ -1909,9 +2011,29 @@ function Shell({
                           </button>
                         </div>
                       </div>
-                      {notices.length ? (
+                      {notices.length > 0 && (
+                        <div className="bellFilters">
+                          {(["all", "message", "call", "alarm", "update", "system"] as const)
+                            .filter(
+                              (f) =>
+                                f === "all" ||
+                                notices.some((n) => n.category === f),
+                            )
+                            .map((f) => (
+                              <button
+                                key={f}
+                                type="button"
+                                className={bellFilter === f ? "on" : ""}
+                                onClick={() => setBellFilter(f)}
+                              >
+                                {f === "all" ? t("Все") : t(CATEGORY_LABEL[f])}
+                              </button>
+                            ))}
+                        </div>
+                      )}
+                      {bellList.length ? (
                         <div className="noticeHistory">
-                          {notices.map((n) => (
+                          {bellList.map((n) => (
                             <NoticeCard
                               key={n.id}
                               notice={n}
@@ -1919,23 +2041,31 @@ function Shell({
                               onClose={() =>
                                 setNotices((list) => list.filter((x) => x.id !== n.id))
                               }
-                              onAction={
-                                n.action
-                                  ? () => {
-                                      if (n.action?.tab) {
-                                        localStorage.setItem("rustyard-tab", n.action.tab);
-                                      }
-                                      open(n.action!.app);
-                                      panelSet("");
-                                    }
-                                  : undefined
-                              }
+                              onAction={(action) => {
+                                if (action.tab) {
+                                  localStorage.setItem("rustyard-tab", action.tab);
+                                }
+                                if (action.app) open(action.app);
+                                panelSet("");
+                              }}
                             />
                           ))}
                         </div>
                       ) : (
                         <div className="bellEmpty">{t("Нет уведомлений")}</div>
                       )}
+                      <div className="bellDemo">
+                        <span className="muted">{t("Проверить")}</span>
+                        <button type="button" onClick={() => demoNotice("message")}>
+                          <MessageSquare size={13} /> {t("Сообщение")}
+                        </button>
+                        <button type="button" onClick={() => demoNotice("call")}>
+                          <Phone size={13} /> {t("Звонок")}
+                        </button>
+                        <button type="button" onClick={() => demoNotice("alarm")}>
+                          <BellRing size={13} /> {t("Будильник")}
+                        </button>
+                      </div>
                     </>
                   ) : (
                     <>
@@ -1973,25 +2103,21 @@ function Shell({
                   <div
                     key={n.id}
                     className={"noticeWrap tanim-" + notif.animation}
-                    onMouseEnter={() => holdToast(n.id)}
-                    onMouseLeave={() => resumeToast(n.id)}
+                    onMouseEnter={n.sticky ? undefined : () => holdToast(n.id)}
+                    onMouseLeave={n.sticky ? undefined : () => resumeToast(n.id)}
                   >
                     <NoticeCard
                       notice={n}
                       hidden={!notif.showPreview}
                       onClose={() => dismissToast(n.id)}
-                      onAction={
-                        n.action
-                          ? () => {
-                              if (n.action?.tab) {
-                                localStorage.setItem("rustyard-tab", n.action.tab);
-                              }
-                              open(n.action!.app);
-                              dismissToast(n.id);
-                            }
-                          : undefined
-                      }
-                      progress={notif.toastDuration}
+                      onAction={(action) => {
+                        if (action.tab) {
+                          localStorage.setItem("rustyard-tab", action.tab);
+                        }
+                        if (action.app) open(action.app);
+                        dismissToast(n.id);
+                      }}
+                      progress={n.sticky ? undefined : notif.toastDuration}
                     />
                   </div>
                 ))}

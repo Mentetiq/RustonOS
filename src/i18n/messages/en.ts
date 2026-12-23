@@ -264,6 +264,20 @@ const enCore: Record<string, string> = {
   "Список RustonOS · 73": "RustonOS list · 73",
   "Очистить все": "Clear all",
   "Звук уведомлений": "Notification sound",
+  "Сообщение": "Message",
+  "Новое сообщение": "New message",
+  "Так выглядит уведомление о сообщении.": "This is what a message notification looks like.",
+  "Звонок": "Call",
+  "Входящий звонок": "Incoming call",
+  "Принять": "Answer",
+  "Отклонить": "Decline",
+  "Будильник": "Alarm",
+  "Пора вставать": "Time to wake up",
+  "Сообщения": "Messages",
+  "Звонки": "Calls",
+  "Загрузки": "Downloads",
+  "Ошибки": "Errors",
+  "Проверить": "Preview",
 };
 
 const en: Record<string, string> = { ...enCore, ...enApps };

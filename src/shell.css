@@ -871,6 +871,20 @@ aside .powerGrid button:disabled { opacity: 0.55; }
   background: var(--accent);
 }
 .nAction:hover { filter: brightness(1.08); }
+.nActions {
+  display: flex;
+  gap: 6px;
+  padding-inline-start: 2px;
+  margin-top: 2px;
+  flex-wrap: wrap;
+}
+.nActions .nAction { margin: 0; }
+.nAction.ghost {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.nAction.ghost:hover { background: color-mix(in srgb, var(--text) 17%, transparent); }
 .nProgress {
   position: absolute;
   left: 0;
@@ -931,6 +945,41 @@ aside.bell { width: 340px; gap: 12px; }
 .notice.flat::before { width: 2px; }
 .notice.flat .nClose { opacity: 0.65; }
 .bellEmpty { padding: 18px 4px; color: var(--muted); font-size: 12.5px; }
+.bellFilters { display: flex; gap: 4px; flex-wrap: wrap; }
+.bellFilters button {
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.bellFilters button.on {
+  background: var(--accent);
+  color: #1b1420;
+  border-color: transparent;
+  font-weight: 650;
+}
+.bellDemo {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  font-size: 10.5px;
+}
+.bellDemo .muted { margin-inline-end: 2px; }
+.bellDemo button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  font-size: 10.5px;
+  color: var(--muted);
+}
+.bellDemo button:hover { background: var(--hover); color: var(--text); }
 
 /* -------------------------------------------------------------- Updates --- */
 .upd { display: flex; flex-direction: column; gap: 12px; }

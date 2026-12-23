@@ -210,6 +210,20 @@
   "Список RustonOS · 73": "Lista RustonOS · 73",
   "Очистить все": "Wyczyść wszystko",
   "Звук уведомлений": "Dźwięk powiadomień",
+  "Сообщение": "Wiadomość",
+  "Новое сообщение": "Nowa wiadomość",
+  "Так выглядит уведомление о сообщении.": "Tak wygląda powiadomienie o wiadomości.",
+  "Звонок": "Połączenie",
+  "Входящий звонок": "Połączenie przychodzące",
+  "Принять": "Odbierz",
+  "Отклонить": "Odrzuć",
+  "Будильник": "Budzik",
+  "Пора вставать": "Czas wstać",
+  "Сообщения": "Wiadomości",
+  "Звонки": "Połączenia",
+  "Загрузки": "Pobierania",
+  "Ошибки": "Błędy",
+  "Проверить": "Podgląd",
 };
 
 export default pl;
