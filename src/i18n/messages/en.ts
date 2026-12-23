@@ -278,6 +278,11 @@ const enCore: Record<string, string> = {
   "Загрузки": "Downloads",
   "Ошибки": "Errors",
   "Проверить": "Preview",
+  "Открыть документ": "Open document",
+  "автосохранение": "autosave",
+  "Открыть в RSCode": "Open in RSCode",
+  "Открыть в приложении": "Open in app",
+  "Виртуальные заметки RustonOS: выберите файл слева, чтобы читать и редактировать его здесь. Изменения сохраняются сразу.": "Virtual RustonOS notes: select a file on the left to read and edit it here. Changes are saved immediately.",
 };
 
 const en: Record<string, string> = { ...enCore, ...enApps };

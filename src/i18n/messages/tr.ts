@@ -224,6 +224,11 @@
   "Загрузки": "İndirmeler",
   "Ошибки": "Hatalar",
   "Проверить": "Önizleme",
+  "Открыть документ": "Belgeyi aç",
+  "автосохранение": "otomatik kayıt",
+  "Открыть в RSCode": "RSCode'da aç",
+  "Открыть в приложении": "Uygulamada aç",
+  "Виртуальные заметки RustonOS: выберите файл слева, чтобы читать и редактировать его здесь. Изменения сохраняются сразу.": "Sanal RustonOS notları: soldan bir dosya seçip burada okuyup düzenleyin. Değişiklikler hemen kaydedilir.",
 };
 
 export default tr;

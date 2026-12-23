@@ -60,6 +60,7 @@ import {
 } from "./clip";
 import { copyText, downloadBlob, downloadBytes, fmtSize } from "./utils/browser";
 import { useNow } from "./now";
+import { requestStoreSearch } from "./links";
 import { formatUptime, gbFromKb, useSystemInfo } from "./system";
 import StoreApp from "./store";
 import PrismApp from "./prism";
@@ -2072,7 +2073,13 @@ function CatalogWindow({ id }: { id: Id }) {
         <button type="button" onClick={launch}>
           <Play size={15} /> {t("Запустить")}
         </button>
-        <button type="button" onClick={() => open("rustyard")}>
+        <button
+          type="button"
+          onClick={() => {
+            requestStoreSearch(app.name);
+            open("rustyard");
+          }}
+        >
           {t("Открыть в Rustyard")}
         </button>
         {app.url && (

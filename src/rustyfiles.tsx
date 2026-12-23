@@ -19,10 +19,12 @@ import {
   RefreshCw,
   Search,
   Trash2,
+  ExternalLink,
 } from "lucide-react";
 import { useOS } from "./App";
 import { downloadBlob, fmtSize } from "./utils/browser";
 import { useI18n } from "./i18n";
+import { appForFile } from "./links";
 
 type FsEntry = {
   name: string;
@@ -69,7 +71,7 @@ function iconFor(name: string, kind: "file" | "directory") {
 
 /** rustyfiles — веб-версия файлового менеджера из Rustyard: реальные папки + документы RustonOS. */
 export default function RustyFilesApp() {
-  const { docs, open, notify } = useOS();
+  const { docs, open, notify, update } = useOS();
   const { t, formatDate } = useI18n();
   const supportsFs = typeof getPicker() !== "undefined";
   const [crumbs, setCrumbs] = useState<
@@ -81,6 +83,7 @@ export default function RustyFilesApp() {
   const [sort, setSort] = useState<"name" | "size" | "mtime">("name");
   const [sel, setSel] = useState<FsEntry | null>(null);
   const [preview, setPreview] = useState<Preview>({ kind: "none" });
+  const [docSel, setDocSel] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const reqId = useRef(0);
   const previewReq = useRef(0);
@@ -344,6 +347,23 @@ export default function RustyFilesApp() {
     (d) =>
       !d.trash && d.name.toLowerCase().includes(query.trim().toLowerCase()),
   );
+  const activeDoc = docs.find((d) => d.name === docSel && !d.trash) ?? null;
+
+  function updateDoc(name: string, text: string) {
+    update(docs.map((d) => (d.name === name ? { ...d, text } : d)));
+  }
+  function removeDoc(name: string) {
+    update(docs.filter((d) => d.name !== name));
+    if (docSel === name) setDocSel(null);
+  }
+  function newDoc() {
+    const base = t("Заметка");
+    let n = 1;
+    while (docs.some((d) => d.name === `${base} ${n}.md`)) n += 1;
+    const name = `${base} ${n}.md`;
+    update([...docs, { name, text: "" }]);
+    setDocSel(name);
+  }
 
   return (
     <div className="box rf">
@@ -457,12 +477,10 @@ export default function RustyFilesApp() {
           ) : docsShown.length ? (
             docsShown.map((d) => (
               <button
-                className="rf-row"
+                className={"rf-row" + (docSel === d.name ? " selected" : "")}
                 key={d.name}
-                title={t("Открыть в редакторе RustonOS")}
-                onClick={() =>
-                  open(d.name.endsWith(".rs") ? "code" : "notes", d.name)
-                }
+                title={t("Открыть документ")}
+                onClick={() => setDocSel(d.name)}
               >
                 <span className="rf-ic">
                   {d.name.endsWith(".rs") ? (
@@ -487,26 +505,52 @@ export default function RustyFilesApp() {
 
         <div className="rf-preview">
           {!real ? (
-            <div className="rf-pinfo">
-              <span className="rf-pbig">
-                <FolderOpen size={30} />
-              </span>
-              <b>{t("Документы RustonOS")}</b>
-              <p>
-                {t("Сейчас показаны виртуальные заметки и файлы кода оболочки — нажмите на файл, чтобы открыть его в Rustic Notes или Rustic Code.")}
-              </p>
-              <p>
-                {t("Нажмите «Открыть папку», чтобы работать с настоящими файлами на диске: список, папки, предпросмотр текста и изображений, создание папок, скачивание и удаление.")}
-              </p>
-              {!supportsFs && (
-                <p className="rf-warn">
-                  {t("Этот браузер не поддерживает File System Access API. Откройте RustonOS в Chrome, Edge или Brave на localhost / HTTPS.")}
+            activeDoc ? (
+              <div className="rf-doc">
+                <div className="rf-ptitle">
+                  <span>{iconFor(activeDoc.name, "file")}</span>
+                  <b title={activeDoc.name}>{activeDoc.name}</b>
+                </div>
+                <textarea
+                  className="rf-doc-text"
+                  value={activeDoc.text}
+                  spellCheck={false}
+                  onChange={(e) => updateDoc(activeDoc.name, e.target.value)}
+                />
+                <div className="rf-pactions">
+                  <small className="muted">
+                    {activeDoc.text.length} {t("симв.")} · {t("автосохранение")}
+                  </small>
+                  <button onClick={() => open("rscode")}>
+                    <ExternalLink size={14} /> {t("Открыть в RSCode")}
+                  </button>
+                  <button onClick={() => removeDoc(activeDoc.name)}>
+                    <Trash2 size={14} /> {t("Удалить")}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="rf-pinfo">
+                <span className="rf-pbig">
+                  <FolderOpen size={30} />
+                </span>
+                <b>{t("Документы RustonOS")}</b>
+                <p>
+                  {t("Виртуальные заметки RustonOS: выберите файл слева, чтобы читать и редактировать его здесь. Изменения сохраняются сразу.")}
                 </p>
-              )}
-              <button onClick={() => open("notes", "new")}>
-                <FileText size={15} /> {t("Создать заметку")}
-              </button>
-            </div>
+                <p>
+                  {t("Нажмите «Открыть папку», чтобы работать с настоящими файлами на диске: список, папки, предпросмотр текста и изображений, создание папок, скачивание и удаление.")}
+                </p>
+                {!supportsFs && (
+                  <p className="rf-warn">
+                    {t("Этот браузер не поддерживает File System Access API. Откройте RustonOS в Chrome, Edge или Brave на localhost / HTTPS.")}
+                  </p>
+                )}
+                <button onClick={newDoc}>
+                  <FileText size={15} /> {t("Создать заметку")}
+                </button>
+              </div>
+            )
           ) : !sel ? (
             <div className="rf-pinfo">
               <span className="rf-pbig">
@@ -548,6 +592,11 @@ export default function RustyFilesApp() {
                 ) : (
                   <button onClick={() => downloadEntry(sel)}>
                     <Download size={14} /> {t("Скачать")}
+                  </button>
+                )}
+                {sel.kind === "file" && appForFile(sel.name) && (
+                  <button onClick={() => open(appForFile(sel.name)!)}>
+                    <ExternalLink size={14} /> {t("Открыть в приложении")}
                   </button>
                 )}
                 <button

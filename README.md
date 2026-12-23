@@ -24,7 +24,7 @@
 > [!WARNING]
 > **This is only an alpha (`rustonos-alpha`).** Expect a lot of bugs, missing features and rough edges - many things simply do not work yet. There is no disk installer and no UEFI boot, the image targets virtual machines (QEMU and VirtualBox), and data on the disk is not encrypted.
 >
-> **The developer recommends testing it in a virtual machine first** - or on an old computer you do not mind wiping - and **not** on your main machine. If something is missing, broken or simply awkward, **please write it up**: open an issue with the *Bug report* or *Alpha feedback* template (see [docs/ALPHA-TESTING.md](docs/ALPHA-TESTING.md)). Comments about shortcomings are exactly what this alpha needs.
+> **Test it in a virtual machine or on an old spare computer first** - do not put it on a machine you rely on. Comments about shortcomings, problems and ideas are very welcome: open an issue with the bug/feedback templates or write in the discussions.
 
 ## What is RustonOS?
 

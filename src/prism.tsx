@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { useOS } from "./App";
 import { downloadBlob, fmtDuration, fmtSize, uid } from "./utils/browser";
+import { appForFile } from "./links";
 import { useI18n } from "./i18n";
 
 type Status = "downloading" | "paused" | "done" | "error" | "canceled";
@@ -196,10 +197,12 @@ export default function PrismApp() {
         type,
       });
       downloadBlob(name, blob);
+      const target = appForFile(name);
       notify(t("Скачано: {name} · {size}", { name, size: fmtSize(received) }), {
         app: "prism",
         category: "download",
         tone: "download",
+        ...(target ? { actions: [{ label: t("Открыть"), app: target }] } : {}),
       });
     } catch (e) {
       if (!mounted.current) return;

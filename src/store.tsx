@@ -414,12 +414,19 @@ function initialTab(): StoreTab {
   return wanted === "updates" || wanted === "list" || wanted === "mine" ? wanted : "catalog";
 }
 
+/** Another app can pre-fill the Store search (see src/links.ts). */
+function initialQuery(): string {
+  const q = localStorage.getItem("rustyard-query") ?? "";
+  localStorage.removeItem("rustyard-query");
+  return q;
+}
+
 export default function StoreApp() {
   const { open, notify } = useOS();
   const { t } = useI18n();
   const [tab, setTab] = useState<StoreTab>(initialTab);
   const updates = useUpdates(10 * 60 * 1000);
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const [dq, setDq] = useState("");
   const [os, setOs] = useState<OsFilter>(detectOs);
   const [cat, setCat] = useState("");

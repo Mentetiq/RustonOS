@@ -224,6 +224,11 @@
   "Загрузки": "Pobierania",
   "Ошибки": "Błędy",
   "Проверить": "Podgląd",
+  "Открыть документ": "Otwórz dokument",
+  "автосохранение": "autozapis",
+  "Открыть в RSCode": "Otwórz w RSCode",
+  "Открыть в приложении": "Otwórz w aplikacji",
+  "Виртуальные заметки RustonOS: выберите файл слева, чтобы читать и редактировать его здесь. Изменения сохраняются сразу.": "Wirtualne notatki RustonOS: wybierz plik po lewej, aby go tutaj czytać i edytować. Zmiany zapisują się od razu.",
 };
 
 export default pl;
