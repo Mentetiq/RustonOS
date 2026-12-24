@@ -3,15 +3,7 @@
   "date": "2026-12-22",
   "source": "APPS.md",
   "principle": "Ничего не предустанавливаем: Welcome предлагает выбор и альтернативы, приложения с GitHub сохраняют свои имена",
-  "kinds": {
-    "app": "приложение для выбора в Welcome / Store",
-    "own": "собственный компонент RustonOS",
-    "suite": "приложение из набора ArtCraft (только по выбору)",
-    "lib": "библиотека / движок для наших проектов, не отдельное окно",
-    "layer": "опциональный слой системы или shell",
-    "server": "сервер синхронизации, не desktop-клиент",
-    "reference": "только идея / референс: код не берём или платформа не подходит"
-  },
+  "kinds": {"app": "приложение для выбора в Welcome / Store", "own": "собственный компонент RustonOS", "suite": "приложение из набора ArtCraft (только по выбору)", "lib": "библиотека / движок для наших проектов, не отдельное окно", "layer": "опциональный слой системы или shell", "server": "сервер синхронизации, не desktop-клиент", "reference": "только идея / референс: код не берём или платформа не подходит"},
   "apps": [
     {"n":1,"id":"rustyfiles","name":"rustyfiles","url":"https://github.com/gelenmedya/rustyfiles","slot":"files","category":"Файлы","license":"MIT","kind":"app","recipe":{"kind":"rustyard","id":"rustyfiles"},"cmd":"rustyard install rustyfiles","note":"Файлы и просмотр изображений; отдельная Gallery не нужна"},
     {"n":2,"id":"wezterm","name":"WezTerm","url":"https://github.com/wezterm/wezterm","slot":"terminal","category":"Система","license":"MIT","kind":"app","recipe":{"kind":"rustyard","id":"wezterm"},"cmd":"rustyard install wezterm","note":"Терминал; crossterm — для наших CLI/TUI, PowerShell — опциональный shell"},
@@ -85,6 +77,7 @@
     {"n":70,"id":"rustic-backup","name":"rustic","url":"https://github.com/rustic-rs/rustic","slot":"backup","category":"Обслуживание","license":"Apache-2.0","kind":"app","recipe":{"kind":"rustyard","id":"rustic"},"cmd":"rustyard install rustic","note":"Шифрованные дедуплицированные бэкапы"},
     {"n":71,"id":"rustdesk","name":"RustDesk","url":"https://github.com/rustdesk/rustdesk","slot":"remote","category":"Сеть","license":"AGPL-3.0","kind":"app","recipe":{"kind":"rustyard","id":"rustdesk"},"cmd":"rustyard install rustdesk","note":"Удалённый доступ, опционально"},
     {"n":72,"id":"odilia","name":"Odilia","url":"https://github.com/odilia-app/odilia","slot":"a11y","category":"Доступность","license":"MIT","kind":"app","recipe":{"kind":"rustyard","id":"odilia"},"cmd":"rustyard install odilia","note":"Экранный диктор"},
-    {"n":73,"id":"ferrokey","name":"Ferrokey","url":"https://github.com/infinityabundance/ferrokey","slot":"a11y","category":"Доступность","license":"Apache-2.0","kind":"app","recipe":{"kind":"rustyard","id":"ferrokey"},"cmd":"rustyard install ferrokey","note":"Экранная клавиатура"}
+    {"n":73,"id":"ferrokey","name":"Ferrokey","url":"https://github.com/infinityabundance/ferrokey","slot":"a11y","category":"Доступность","license":"Apache-2.0","kind":"app","recipe":{"kind":"rustyard","id":"ferrokey"},"cmd":"rustyard install ferrokey","note":"Экранная клавиатура"},
+    {"n":74,"id":"rustyrar","name":"Rustyrar","url":"https://github.com/Sujalx77/Rustyrar","slot":"archive","category":"Рабочий стол","license":"MIT","kind":"app","recipe":null,"cmd":null,"note":"Архиватор RAR/ZIP на Rust; альтернатива tokimo для своего Archive"}
   ]
 }
