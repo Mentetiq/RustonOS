@@ -73,36 +73,62 @@ The current build is called **`rustonos-alpha`**: RustonOS is alpha-only right n
 
 ## Install
 
-### Option A - QEMU (recommended)
+RustonOS alpha is a **disk image**, not an ISO. The first step is always the same: download the image from GitHub Actions. After that, pick one of the ways below to run it.
 
-Download `rustonos-alpha.qcow2` from the latest **Distro** artifact in GitHub Actions, then:
+### Step 0 - download the image
+
+1. Open the Distro workflow: https://github.com/Mentetiq/RustonOS/actions/workflows/distro.yml
+2. Open the latest run with a green check mark.
+3. Scroll to the bottom, to **Artifacts**.
+4. Download `rustonos-alpha`.
+5. Unzip it. You will get:
+   - `rustonos-alpha.qcow2` - for QEMU or a USB stick
+   - `rustonos-alpha.vdi` - for VirtualBox
+   - `SHA256SUMS` and `BUILD-INFO`
+6. Put the files in `distro/out/` (create that folder if it does not exist). The bundled scripts expect `distro/out/rustonos-alpha.qcow2` or `distro/out/rustonos-alpha.vdi`.
+
+If you prefer the command line and have `gh` installed:
 
 ```bash
-qemu-system-x86_64 \
-  -m 3072 -smp 2 -vga std \
-  -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio \
-  -netdev user,id=n0 -device virtio-net-pci,netdev=n0
+gh run download <RUN_ID> -n rustonos-alpha -D distro/out
 ```
 
-On Windows use the bundled launcher - it finds QEMU in `%LOCALAPPDATA%\tools\qemu`, tries WHPX and falls back to TCG automatically:
+### Option A - QEMU (recommended)
 
-```powershell
-.\distro\run-vm.cmd
-# or: .\distro\run-vm.ps1 -Tcg -MemoryMB 4096 -Cpus 4
-```
+1. Install QEMU:
+   - **Windows:** download from https://qemu.weilnetz.de/ and extract it to `%LOCALAPPDATA%\\tools\\qemu`, or set `QEMU_EXE` to `qemu-system-x86_64.exe`.
+   - **Linux:** install the `qemu-system-x86` package.
+   - **macOS:** install QEMU, for example with Homebrew.
+2. Make sure `distro/out/rustonos-alpha.qcow2` exists.
+3. Run:
+   - **Windows:** double-click `distro\\run-vm.cmd`, or in PowerShell:
+     ```powershell
+     .\\distro\\run-vm.ps1
+     # force software emulation:
+     .\\distro\\run-vm.ps1 -Tcg -MemoryMB 4096 -Cpus 4
+     ```
+   - **Linux/macOS/manual:**
+     ```bash
+     qemu-system-x86_64 \
+       -m 3072 -smp 2 -vga std \
+       -drive file=distro/out/rustonos-alpha.qcow2,format=qcow2,if=virtio \
+       -netdev user,id=n0 -device virtio-net-pci,netdev=n0
+     ```
 
-Boot to the desktop takes ~2.5-4 minutes under TCG software emulation, seconds with hardware acceleration.
+The launcher tries WHPX hardware acceleration first and falls back to TCG automatically. Under TCG software emulation the desktop appears after about 2.5-4 minutes; with acceleration it is much faster.
 
 ### Option B - VirtualBox
 
-Download `rustonos-alpha.vdi` from the same artifact, then:
-
-```powershell
-.\distro\run-vbox.cmd
-# or: .\distro\run-vbox.ps1 -MemoryMB 4096 -Cpus 4 -Recreate
-```
-
-The script creates a VM named `rustonos-alpha` (BIOS, VMSVGA, SATA/AHCI, NAT) and starts it. Manually:
+1. Install Oracle VirtualBox. `VBoxManage` must be in `PATH` or in `%ProgramFiles%\Oracle\VirtualBox`.
+2. Make sure `distro/out/rustonos-alpha.vdi` exists.
+3. Run:
+   - **Windows:** double-click `distro\run-vbox.cmd`, or in PowerShell:
+     ```powershell
+     .\distro\run-vbox.ps1
+     # or:
+     .\distro\run-vbox.ps1 -MemoryMB 4096 -Cpus 4 -Recreate
+     ```
+   - **Manual:**
 
 ```bash
 VBoxManage createvm --name rustonos-alpha --ostype Debian_64 --register
@@ -115,22 +141,22 @@ VBoxManage startvm rustonos-alpha --type gui
 
 ### Option C - bootable USB stick
 
-You need the `rustonos-alpha.qcow2` image, `qemu-img` (from QEMU) and an 8 GB+ USB stick. **Everything on the stick is erased.**
+You need `rustonos-alpha.qcow2`, `qemu-img` from QEMU, and an 8 GB+ USB stick. **Everything on the stick is erased.**
 
 1. Convert the disk image to raw:
    ```bash
    qemu-img convert -f qcow2 -O raw distro/out/rustonos-alpha.qcow2 rustonos-alpha.img
    ```
 2. Write it to the stick:
-   - **Windows:** [Rufus](https://rufus.ie) -> pick the `.img` -> **DD image mode** (not ISO mode), or [balenaEtcher](https://etcher.balena.io).
-   - **Linux/macOS:** check the device with `lsblk` first, then
+   - **Windows:** use [Rufus](https://rufus.ie), select the `.img`, then choose **DD image mode** (not ISO mode); or use [balenaEtcher](https://etcher.balena.io).
+   - **Linux/macOS:** check the device name first with `lsblk`, then:
      ```bash
      sudo dd if=rustonos-alpha.img of=/dev/sdX bs=4M status=progress conv=fsync
      ```
-3. Boot the PC from the stick - both Legacy/BIOS and UEFI work (pick the stick in the boot menu).
-4. Shut down from the power menu (**Shut down**), or run `sudo poweroff` in a terminal.
+3. Boot the PC from the stick. Both Legacy/BIOS and UEFI work; pick the stick in the boot menu.
+4. Shut down from the power menu (**Shut down**) or run `sudo poweroff` in a terminal.
 
-There is no installer yet: the system runs from the stick and keeps your changes there. The stick boots the same image as the VM; on real hardware the drivers in the kernel decide what works.
+There is no installer yet: the system runs from the stick and keeps changes on it. On real hardware, the kernel drivers decide what works.
 
 ### Option D - run the shell in a browser
 
